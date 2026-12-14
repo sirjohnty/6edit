@@ -114,6 +114,7 @@ public sealed partial class PortableStore : IOperationReview
     public IReadOnlyList<PendingOperation> PendingOperations()
     {
         var messages = new List<PendingOperation>();
+        if (!Directory.Exists(At("operations"))) return messages;
         foreach (var folder in Directory.EnumerateDirectories(At("operations")))
         {
             RejectLinks(folder);
@@ -139,7 +140,8 @@ public sealed partial class PortableStore : IOperationReview
                     check.Outcome is not ("matches-prepared" or "matches-prior")) throw new InvalidDataException("Unrecognised reconciliation record.");
                 continue;
             }
-            messages.Add(new(record.OperationId, record.Identity, $"The last recorded phase is commit intent. Protection is retained in Data/{record.Backup}.",
+            string protection = Path.Combine(Path.GetRelativePath(home, root), record.Backup);
+            messages.Add(new(record.OperationId, record.Identity, $"The last recorded phase is commit intent. Protection is retained in {protection}.",
                 File.Exists(Path.Combine(folder, "replacement.json"))));
         }
         return messages;

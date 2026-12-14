@@ -7,7 +7,7 @@ namespace SixEdit.Infrastructure;
 
 public sealed partial class PortableStore
 {
-    private string IniPath => Path.Combine(Path.GetDirectoryName(root)!, "6edit.ini");
+    private string IniPath => Path.Combine(home, "6edit.ini");
     private Dictionary<string, Dictionary<string, string>> iniSections = new(StringComparer.OrdinalIgnoreCase);
 
     private void LoadIni()

@@ -70,6 +70,7 @@ public sealed partial class PortableStore : IOriginalRepository
             "cnf-observed-layout/1", capture.Fingerprint, entries.ToArray());
         PublishJson(Path.Combine(staging, "input.json"), manifest, null);
         cancellation.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Path.GetDirectoryName(published)!);
         Directory.Move(staging, published);
         using (var db = OpenDatabase(false))
         using (var transaction = db.BeginTransaction())

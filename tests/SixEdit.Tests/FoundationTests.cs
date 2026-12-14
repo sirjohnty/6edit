@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SixEdit.Adapters.Pc;
@@ -308,7 +309,9 @@ public class FoundationTests
         Guid id;
         using (var store = PortableStore.Open(app)) id = store.Settings.StoreId;
         string data = Path.Combine(app, "Data");
-        string staged = Directory.GetDirectories(data, "initial-stage-*").Single();
+        using var recipe = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(data, "prepared-store.json")));
+        string staged = Directory.CreateDirectory(Path.Combine(data, "initial-stage-" +
+            recipe.RootElement.GetProperty("stageId").GetGuid().ToString("N"))).FullName;
         File.Move(Path.Combine(data, "initialisation-complete.json"), Path.Combine(data, "initialising.json"));
         File.Delete(Path.Combine(data, "store.json"));
         File.Move(Path.Combine(data, "catalogue.sqlite"), Path.Combine(staged, "catalogue.sqlite"));

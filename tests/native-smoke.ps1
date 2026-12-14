@@ -6,12 +6,17 @@ $payload = (Resolve-Path -LiteralPath $Candidate).Path
 $exe = Join-Path $payload '6edit.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Candidate executable missing' }
 # This test owns a new process and an isolated copy, never an existing user store.
-if (Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) { throw 'Select a pristine distribution folder.' }
+if ((Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload 'Data/Store/store.json'))) { throw 'Select a pristine distribution folder.' }
 $artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
 $run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "native-checks/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
-$testExecutable = Join-Path $copy 'Data/Application/6edit.exe'
+$testExecutable = Join-Path $copy 'Data/6edit.exe'
+$testStore = Join-Path $copy 'Data/Store'
+if (!(Test-Path -LiteralPath $testExecutable)) {
+    $testExecutable = Join-Path $copy 'Data/Application/6edit.exe'
+    $testStore = Join-Path $copy 'Data'
+}
 if (!(Test-Path -LiteralPath $testExecutable)) { $testExecutable = Join-Path $copy '6edit.exe' }
 $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
 $report = Join-Path $run 'observations.txt'
@@ -68,7 +73,7 @@ try {
     }
     Observe 'PASS Saves heading, Settings at bottom in both pane states, disabled Backups beside Change source'
     if ((Wait-Element 'Import saves').Current.IsEnabled) { throw 'Import unexpectedly enabled' }
-    if (!(Test-Path -LiteralPath (Join-Path $copy 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
+    if (!(Test-Path -LiteralPath (Join-Path $testStore 'store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
     Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
     Invoke-Control (Wait-Element 'Change source')
     foreach ($name in @('Xbox Series X|S','PlayStation 5')) {
@@ -174,7 +179,7 @@ try {
     if (Find-Element 'Backups') { throw 'Backups still appears in Settings' }
     $theme.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-Element 'Dark').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $prefs = Join-Path $copy 'Data/settings.json'
+    $prefs = Join-Path $testStore 'settings.json'
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do { $themeName=(Get-Content -Raw -Encoding UTF8 -LiteralPath $prefs | ConvertFrom-Json).theme; if ($themeName -eq 'dark') { break }; Start-Sleep -Milliseconds 100 } while ($timer.Elapsed.TotalSeconds -lt 3)
     if ($themeName -ne 'dark') { throw 'Selected theme was not persisted' }

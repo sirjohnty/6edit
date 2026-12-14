@@ -107,6 +107,8 @@ public class ProtectionTests
     {
         var op = Guid.NewGuid();
         Assert.Throws<OperationCanceledException>(() => store.CommitProtected(op, adapter, Before, After, new(true)));
+        Assert.IsFalse(Directory.Exists(Area("backups")));
+        Directory.CreateDirectory(Area("backups"));
         File.WriteAllText(Path.Combine(Area("backups"), op.ToString("N")), "disposable blocked path");
         Assert.Throws<IOException>(() => store.CommitProtected(op, adapter, Before, After, default));
         Assert.IsFalse(File.Exists(Path.Combine(Area("operations"), op.ToString("N"), "commit-intent.json")));

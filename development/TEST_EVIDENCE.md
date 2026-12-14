@@ -137,3 +137,15 @@ Further cases covered a stale empty-slot review after another write, repeated re
 Preparation uses a unique excluded directory beside the destination profile so publication can rename on the destination volume. It publishes an entire container for an absent slot and one generation for an occupied slot. The global protected-effect path rechecks the reviewed state, preserves originals or absence, records intent, and verifies readback. Failed preparation records its staging path for diagnosis. Successful publication removes only empty preparation directories.
 
 The first run found a test passing a row from a separately rediscovered profile object. That fixture was corrected to use the same selected profile as its row. The accepted run above passed. No game or native UI automation was performed and no new portable candidate was published.
+
+## Compact Data directory
+
+Inspection of the installed Data tree found the Application layer, four unused empty working directories, and an empty initialisation stage. The source now puts program files directly in Data, uses Data/Store for persistent records, creates optional areas when first needed, and retires an initial-stage directory only after completed initialisation and an empty-directory check.
+
+The build passed with zero warnings or errors (artifacts/logs/20261214T170253187Z-ddfe7065). All 75 tests passed with the frozen fixtures enabled (artifacts/logs/20261214T170423066Z-4b0802e7). Tests cover fresh compact stores with no empty subdirectories, legacy store compatibility, correct INI placement, export creating its originals directory, protected operations creating backup paths, and initialisation recovery with explicitly reconstructed incomplete state.
+
+A disposable migration preserved identity, preferences, INI bytes, all stored record hashes and populated backup/operation directories. It left no empty folders. A locked root EXE forced an update failure, and rollback restored the previous program and usable store. Test evidence is under artifacts/deployment-backups/daca80b3a06f4aa79568445f633b0b88 and 34cf0fa52bc74ef69c3c294350a636c8.
+
+The final flat layout was published as 20261214T170701645Z-938ae1bc. The tested updater then applied it to the explicitly requested 6edit-1.0 installation without another compilation. All 22 stored files and 6edit.ini matched their pre-migration digests. All installed program files matched the publication manifest. The original program is archived under artifacts/deployment-backups/df9098f1f29240edb8ce5437fd9e16ea. The real migrated store reopened at Data/Store with its original identity and theme.
+
+A temporary headless child confirmed the published root launcher resolves its managed entry point and child executable directly in Data from another working directory. The installed Data tree contains Assets, Notices and Store as its direct subdirectories and has zero empty directories. Native WinUI and in-game automation were not used.

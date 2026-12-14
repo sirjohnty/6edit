@@ -4,12 +4,17 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
 $payload = (Resolve-Path -LiteralPath $Candidate).Path
-if (Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) {throw 'Use a pristine payload.'}
+if ((Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload 'Data/Store/store.json'))) {throw 'Use a pristine payload.'}
 $artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
 $run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "performance/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
-$testExecutable = Join-Path $copy 'Data/Application/6edit.exe'
+$testExecutable = Join-Path $copy 'Data/6edit.exe'
+$testStore = Join-Path $copy 'Data/Store'
+if (!(Test-Path -LiteralPath $testExecutable)) {
+    $testExecutable = Join-Path $copy 'Data/Application/6edit.exe'
+    $testStore = Join-Path $copy 'Data'
+}
 if (!(Test-Path -LiteralPath $testExecutable)) { $testExecutable = Join-Path $copy '6edit.exe' }
 $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
 $timings = @()

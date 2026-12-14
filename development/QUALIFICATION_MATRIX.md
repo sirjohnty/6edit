@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Development host | Windows Home 26H2 build 26300.9974 x64, local C: NTFS | Passed locked build and native launch on this machine |
 | First deployment | Same edition/build x64, fresh offline machine without shared Windows App SDK or .NET, writable NTFS | Not run |
-| Lightweight deployment | Shared .NET 10 and Windows App Runtime 2.7.2, root launcher with Data/Application | Headless launcher, settings migration and update rollback passed. Native shared-runtime launch and clean-machine setup await owner verification. |
+| Lightweight deployment | Shared .NET 10 and Windows App Runtime 2.7.2, root launcher with Data | Headless launcher, settings migration and update rollback passed. Native shared-runtime launch and clean-machine setup await owner verification. |
 | Move/update | Closed portable store moved on local NTFS, exact store identity and preferences retained, v1 catalogue protected and migrated | Passed isolated tests. Separate clean-machine update remains not run |
 | Native interactions | Native folder selection, keyboard row menu, Save as, cancellation, retained session and disabled commands | Passed on development desktop. Narrator, contrast themes and display scaling remain not run |
 | Selected-save panel | Frozen two-slot PC example on the same development desktop | Passed independent total playtime checks for each row. Checking balance, two character labels and relationship display matched the supplied in-game screens. Empty row cleared the panel. |

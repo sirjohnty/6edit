@@ -15,15 +15,23 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     private static readonly string[] Areas = ["originals", "backups", "operations", "staging", "cache", "logs"];
     private readonly FileStream ownership;
     private readonly string root;
+    private readonly string home;
     private readonly Guid id;
     private bool recoveredSettings;
     public Preferences Settings { get; private set; }
     public string? Notice { get; private set; }
+    public string DataFolder => root;
     private sealed record Marker(int SchemaVersion, Guid StoreId, bool Complete);
 
-    public static PortableStore Open(string executableFolder)
+    public static PortableStore Open(string executableFolder, bool compact = false)
     {
-        var data = Path.Combine(Path.GetFullPath(executableFolder), "Data");
+        string home = Path.GetFullPath(executableFolder);
+        var data = Path.Combine(home, "Data");
+        // A directly copied upgrade can still open its original store. The batch
+        // migrates that store under Data/Store while holding both ownership locks.
+        bool legacy = File.Exists(Path.Combine(data, "store.json")) ||
+            File.Exists(Path.Combine(data, "initialising.json")) || File.Exists(Path.Combine(data, "catalogue.sqlite"));
+        if (compact && !legacy) data = Path.Combine(data, "Store");
         var drive = new DriveInfo(Path.GetPathRoot(data)!);
         if (drive.DriveType != DriveType.Fixed || !drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("This candidate requires a writable local fixed NTFS drive for its portable folder.");
@@ -34,15 +42,16 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
         var ownership = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         try
         {
-            var store = new PortableStore(data, ownership);
+            var store = new PortableStore(home, data, ownership);
             store.LoadIni();
             return store;
         }
         catch { ownership.Dispose(); throw; }
     }
 
-    private PortableStore(string data, FileStream owner)
+    private PortableStore(string executableFolder, string data, FileStream owner)
     {
+        home = executableFolder;
         root = data;
         ownership = owner;
         foreach (var name in Areas.Concat(["store.json", "settings.json", "settings.previous.json", "catalogue.sqlite",
@@ -60,7 +69,6 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
             if (marker is not { SchemaVersion: 1, Complete: true } || marker.StoreId == Guid.Empty)
                 throw new InvalidDataException("Unsupported portable store version or incomplete identity.");
             id = marker.StoreId;
-            if (Areas.Any(name => !Directory.Exists(At(name)))) throw new InvalidDataException("The portable store is missing required directories.");
             using var db = OpenDatabase(false);
             if (Scalar(db, "SELECT store_id FROM schema_meta WHERE version=1") != id.ToString("D"))
                 throw new InvalidDataException("The catalogue version or store identity does not match.");

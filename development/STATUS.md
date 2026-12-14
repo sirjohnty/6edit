@@ -1,5 +1,9 @@
 # Development checkpoint
 
+The installed C:/Users/mjohn/Desktop/GTA6/6edit-1.0 folder now uses flat program files in Data and persistent records in Data/Store. The Application nesting and unused empty folders were removed through the tested migration. All 22 existing stored files and the root INI retained their hashes. The migrated store reopened with its original identity. All installed program files matched validation publication 20261214T170701645Z-938ae1bc. The previous program files are retained under other/artifacts/deployment-backups/df9098f1f29240edb8ce5437fd9e16ea.
+
+All 75 headless tests passed. Disposable migration, rollback under a locked EXE, flat launcher routing and reopening the migrated real store passed. Native UI and game checks remain owner-run. Optional working folders are now created on demand. The batch preserves this compact layout on subsequent updates.
+
 Current replacement work is source-only. Replace is enabled on empty and occupied PC slots in normally selected profiles. The former test-folder restriction has been removed. New slots receive their own hashed container and complete v1 generation. Occupied slots retain verified protection and receive a new complete generation. Stale targets and changed input files return an error before publication.
 
 The latest build passed with zero warnings or errors. All 73 headless tests passed with the authorised frozen reference and donor. This includes empty manual 02/15, empty Autosave, ordinary profile paths, same-profile input, repeated replacement, changed-target rejection and restart reconciliation. Manual inputs target manual slots and Autosave inputs target Autosave. Native and in-game verification remains owner-run. Run the existing batch to package these source changes when wanted.

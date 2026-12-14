@@ -70,7 +70,6 @@ public sealed partial class PortableStore
         string preparedDir = At("initial-stage-" + recipe.StageId.ToString("N"));
         CompleteFile("settings.json", recipe.SettingsHash);
         CompleteFile("catalogue.sqlite", recipe.CatalogueHash);
-        foreach (string area in Areas) Directory.CreateDirectory(At(area));
         _ = ReadSettings("settings.json");
         using (var db = OpenDatabase(false))
             if (Scalar(db, "PRAGMA quick_check") != "ok" || Scalar(db, "PRAGMA user_version") != "2" ||
@@ -103,5 +102,14 @@ public sealed partial class PortableStore
         var record = ReadJson<Initialisation>(intent);
         if (record.SchemaVersion != 1 || record.StoreId != id) throw new InvalidDataException("The bootstrap marker and store identity differ.");
         File.Move(intent, At("initialisation-complete.json"));
+        if (File.Exists(At("prepared-store.json")))
+        {
+            var prepared = ReadJson<PreparedStore>(At("prepared-store.json"));
+            if (prepared.StoreId != id || prepared.StageId == Guid.Empty) return;
+            string stage = At("initial-stage-" + prepared.StageId.ToString("N"));
+            RejectLinks(stage);
+            if (Directory.Exists(stage) && !Directory.EnumerateFileSystemEntries(stage).Any())
+                Directory.Delete(stage);
+        }
     }
 }

@@ -8,8 +8,12 @@ public sealed record ReplacementReview(SaveSummary? Current, SaveSummary Incomin
 
 public static class ReplacementWorkspace
 {
-    public static string Saves(string appData) =>
-        Path.GetFullPath(Path.Combine(appData, "..", "..", "replacement-test-data", "7952987A", "saves"));
+    public static string Saves(string appData)
+    {
+        var directory = new DirectoryInfo(Path.GetFullPath(appData));
+        if (directory.Name == "Store" && directory.Parent?.Name == "Data") directory = directory.Parent;
+        return Path.GetFullPath(Path.Combine(directory.FullName, "..", "..", "replacement-test-data", "7952987A", "saves"));
+    }
 
     public static bool Contains(string appData, string path)
     {

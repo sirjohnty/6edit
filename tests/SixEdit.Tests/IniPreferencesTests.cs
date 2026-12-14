@@ -69,4 +69,39 @@ public class IniPreferencesTests
         using var reopened = PortableStore.Open(App);
         Assert.AreEqual("dark", reopened.Settings.Theme);
     }
+
+    [TestMethod]
+    public void CompactStoreCreatesOnlyPopulatedDirectoriesAndKeepsIniAtTheRoot()
+    {
+        Directory.CreateDirectory(Path.Combine(App, "Data"));
+        File.WriteAllText(Path.Combine(App, "Data", "SixEdit.Desktop.dll"), "program fixture");
+        using (var store = PortableStore.Open(App, compact: true))
+        {
+            Assert.AreEqual(Path.Combine(App, "Data", "Store"), store.DataFolder);
+            Assert.AreEqual(0, store.PendingOperations().Count);
+            Assert.AreEqual(0, Directory.GetDirectories(store.DataFolder).Length);
+            store.Save(store.Settings with { Theme = "dark" });
+        }
+        Assert.IsTrue(File.Exists(Ini));
+        Assert.IsFalse(File.Exists(Path.Combine(App, "Data", "6edit.ini")));
+        using var reopened = PortableStore.Open(App, compact: true);
+        Assert.AreEqual("dark", reopened.Settings.Theme);
+        Assert.AreEqual(0, Directory.GetDirectories(reopened.DataFolder).Length);
+    }
+
+    [TestMethod]
+    public void CompactLaunchCanReadALegacyStoreWithoutResettingIt()
+    {
+        Guid identity;
+        using (var old = PortableStore.Open(App))
+        {
+            identity = old.Settings.StoreId;
+            old.Save(old.Settings with { Theme = "light" });
+        }
+        using var migrated = PortableStore.Open(App, compact: true);
+        Assert.AreEqual(Path.Combine(App, "Data"), migrated.DataFolder);
+        Assert.AreEqual(identity, migrated.Settings.StoreId);
+        Assert.AreEqual("light", migrated.Settings.Theme);
+        Assert.IsFalse(Directory.Exists(Path.Combine(App, "Data", "Store")));
+    }
 }

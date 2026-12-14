@@ -68,7 +68,7 @@ public class ReplacementTests
             Assert.AreEqual("Recalibration", review.Incoming.Header.Title);
             Assert.AreEqual(20.79f, review.Incoming.Header.CompletionPercent!.Value, .005f);
             Assert.IsTrue(store.CanReplace(profile, slot));
-            Assert.AreEqual(0, Directory.GetDirectories(Path.Combine(appData, "backups")).Length);
+            Assert.IsFalse(Directory.Exists(Path.Combine(appData, "backups")));
 
             var broken = (byte[])original.Clone();
             broken[^1] ^= 1;

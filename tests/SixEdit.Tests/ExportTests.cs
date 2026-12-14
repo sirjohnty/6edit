@@ -98,7 +98,7 @@ public class ExportTests
         string output = Local("result.dat");
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => export.RunAsync(session, session.Current!.Slots[1], output, default));
         Assert.IsFalse(File.Exists(output));
-        Assert.AreEqual(0, Directory.GetDirectories(Path.Combine(app, "Data", "originals")).Length);
+        Assert.IsFalse(Directory.Exists(Path.Combine(app, "Data", "originals")));
     }
 
     [TestMethod]
