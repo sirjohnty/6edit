@@ -9,3 +9,5 @@ Use a single named Windows mutex for the initial protected effect path across 6e
 Limit this development candidate's portable store and export paths to local fixed NTFS. Export is the four-file dataset's original story-data component with a .dat extension. Ordinary existing exports receive verified protection. Additional NTFS streams or hard links are outside this overwrite scope. Unknown game metadata stays unavailable.
 
 The 14 December UI revision labels the selected source as `Source: PC Recomp · <profile folder>`. The native Save as type entry displays `*.dat`. The dialog title and export receipt describe the scope of the exported component.
+
+The Saves and Settings sidebar uses a stationary accent marker on the selected item. Its visibility follows the native selection immediately.

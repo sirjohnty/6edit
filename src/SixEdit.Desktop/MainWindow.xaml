@@ -1,9 +1,40 @@
 <Window x:Class="SixEdit.Desktop.MainWindow" Title="6edit"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:core="using:SixEdit.Core">
+    xmlns:core="using:SixEdit.Core"
+    xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
         PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
+        <NavigationView.MenuItemContainerStyle>
+            <Style TargetType="NavigationViewItem">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="NavigationViewItem">
+                            <Grid>
+                                <!-- The presenter handles input and hover. The sibling marker tracks selection directly. -->
+                                <primitives:NavigationViewItemPresenter x:Name="NavigationViewItemPresenter"
+                                    Style="{StaticResource MUX_NavigationViewItemPresenterStyleWhenOnLeftPane}"
+                                    Icon="{TemplateBinding Icon}" Content="{TemplateBinding Content}"
+                                    Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}"
+                                    IsTabStop="False" Control.IsTemplateFocusTarget="True">
+                                    <primitives:NavigationViewItemPresenter.Resources>
+                                        <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
+                                    </primitives:NavigationViewItemPresenter.Resources>
+                                </primitives:NavigationViewItemPresenter>
+                                <Rectangle Width="{ThemeResource NavigationViewSelectionIndicatorWidth}"
+                                    Height="{ThemeResource NavigationViewSelectionIndicatorHeight}"
+                                    RadiusX="{ThemeResource NavigationViewSelectionIndicatorRadius}"
+                                    RadiusY="{ThemeResource NavigationViewSelectionIndicatorRadius}"
+                                    Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"
+                                    Margin="{ThemeResource NavigationViewItemButtonMargin}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                                    AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind IsSelected, Mode=OneWay}"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Library" Tag="saves"/>
             <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings"/>
