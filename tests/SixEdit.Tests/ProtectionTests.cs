@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SixEdit.Application;
 using SixEdit.Infrastructure;
@@ -41,6 +42,16 @@ public class ProtectionTests
     [TestInitialize]
     public void Start()
     {
+        if (Environment.GetEnvironmentVariable("SIXEDIT_DISPOSABLE_CHILD") is { } supplied)
+        {
+            temp = new DirectoryInfo(Path.GetFullPath(supplied));
+            if (!temp.Name.StartsWith("SixEdit-protect-", StringComparison.Ordinal) ||
+                !string.Equals(temp.Parent?.FullName.TrimEnd('\\'), Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Unexpected child fixture path.");
+            adapter = new(Path.Combine(temp.FullName, "target"));
+            store = PortableStore.Open(App);
+            return;
+        }
         temp = Directory.CreateTempSubdirectory("SixEdit-protect-");
         string target = Directory.CreateDirectory(Path.Combine(temp.FullName, "target")).FullName;
         File.WriteAllBytes(Path.Combine(target, "data"), [1]);
@@ -52,6 +63,7 @@ public class ProtectionTests
     public void End()
     {
         store.Dispose();
+        if (Environment.GetEnvironmentVariable("SIXEDIT_DISPOSABLE_CHILD") is not null) return;
         if (temp.Name.StartsWith("SixEdit-protect-") && string.Equals(temp.Parent?.FullName.TrimEnd('\\'), Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             temp.Delete(true);
     }
@@ -128,5 +140,37 @@ public class ProtectionTests
         }
         finally { release.Set(); await active; }
         CollectionAssert.AreEqual(new byte[]{4}, File.ReadAllBytes(Path.Combine(adapter.Identity,"header")));
+    }
+
+    [TestMethod]
+    public void ProcessExitBetweenComponentsLeavesIntentAndCompleteProtection()
+    {
+        if (Environment.GetEnvironmentVariable("SIXEDIT_DISPOSABLE_CHILD") is not null)
+        {
+            adapter.BetweenEffects = () => Environment.Exit(89);
+            store.CommitProtected(Guid.NewGuid(), adapter, Before, After, default);
+            Assert.Fail("Child continued past the fault.");
+        }
+        store.Dispose();
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "SixEdit.Tests.exe"))
+        {
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = temp.FullName
+        };
+        start.ArgumentList.Add("--filter");
+        start.ArgumentList.Add("FullyQualifiedName=SixEdit.Tests.ProtectionTests.ProcessExitBetweenComponentsLeavesIntentAndCompleteProtection");
+        start.ArgumentList.Add("--results-directory");
+        start.ArgumentList.Add(Path.Combine(temp.FullName, "child-results"));
+        start.Environment["SIXEDIT_DISPOSABLE_CHILD"] = temp.FullName;
+        using var child = Process.Start(start) ?? throw new IOException("Disposable fault process failed to start.");
+        try { Assert.IsTrue(child.WaitForExit(20000)); }
+        finally { if (!child.HasExited) { child.Kill(); child.WaitForExit(); } }
+        Assert.AreEqual(89, child.ExitCode);
+        store = PortableStore.Open(App);
+        var pending = store.PendingOperations().Single();
+        string protection = Path.Combine(Area("backups"), pending.Id.ToString("N"));
+        CollectionAssert.AreEqual(new byte[]{1}, File.ReadAllBytes(Path.Combine(protection, "0000.bin")));
+        CollectionAssert.AreEqual(new byte[]{2}, File.ReadAllBytes(Path.Combine(protection, "0001.bin")));
+        CollectionAssert.AreEqual(new byte[]{3}, File.ReadAllBytes(Path.Combine(adapter.Identity, "data")));
+        CollectionAssert.AreEqual(new byte[]{2}, File.ReadAllBytes(Path.Combine(adapter.Identity, "header")));
     }
 }

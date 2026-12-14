@@ -12,34 +12,7 @@ $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
 $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
 $report = Join-Path $run 'observations.txt'
-function Find-Element([string]$name) {
-    $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
-    $owners = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-        [System.Windows.Automation.TreeScope]::Children,
-        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,$process.Id)))
-    foreach ($owner in $owners) {
-        if ($owner.Current.Name -eq $name) { return $owner }
-        $element = $owner.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-        if ($element) { return $element }
-    }
-}
-function Wait-Element([string]$name) {
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    do {
-        if ($process.HasExited) { throw "Process exited with $($process.ExitCode) while waiting for $name" }
-        $found = Find-Element $name
-        if ($found) { return $found }
-        Start-Sleep -Milliseconds 150
-    } while ($timer.Elapsed.TotalSeconds -lt 15)
-    throw "Missing accessible control: $name"
-}
-function Observe([string]$line) { $line | Tee-Object -FilePath $report -Append | Out-Host }
-function Invoke-Control($element) {
-    $ready = [Diagnostics.Stopwatch]::StartNew()
-    while (!$element.Current.IsEnabled -and $ready.Elapsed.TotalSeconds -lt 3) { Start-Sleep -Milliseconds 100 }
-    if (!$element.Current.IsEnabled) { throw "Control remains disabled: $($element.Current.Name)" }
-    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-}
+. (Join-Path $PSScriptRoot 'ui-automation.ps1')
 try {
     $null = Wait-Element 'Save list'
     $null = Wait-Element 'Reading from: No source selected'
@@ -109,6 +82,20 @@ try {
         $null = Wait-Element 'Autosave, Not available, Not available'
         Observe 'PASS cancelled later source change retained the session profile'
     }
+    (Wait-Element 'Settings').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    if ((Wait-Element 'Backups').Current.IsEnabled) { throw 'Backups unexpectedly enabled' }
+    $theme = Wait-Element 'Appearance'
+    $theme.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-Element 'Dark').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $prefs = Join-Path $copy 'Data/settings.json'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do { $themeName=(Get-Content -Raw -Encoding UTF8 -LiteralPath $prefs | ConvertFrom-Json).theme; if ($themeName -eq 'dark') { break }; Start-Sleep -Milliseconds 100 } while ($timer.Elapsed.TotalSeconds -lt 3)
+    if ($themeName -ne 'dark') { throw 'Selected theme was not persisted' }
+    $null=$process.CloseMainWindow()
+    if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
+    $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
+    $null=Wait-Element 'Reading from: No source selected'
+    Observe 'PASS native Settings, disabled Backups, dark preference persisted and relaunch cleared active source'
 } catch {
     Observe "FAIL $($_.Exception.Message)"
     $process.Refresh()

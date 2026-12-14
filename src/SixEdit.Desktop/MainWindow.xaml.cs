@@ -24,6 +24,9 @@ public sealed partial class MainWindow : Window
         this.store = store;
         this.operations = operations;
         InitializeComponent();
+        var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
+        cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
+        Shell.KeyboardAccelerators.Add(cancel);
         Shell.SelectedItem = SavesNav;
         ThemeChoice.SelectedIndex = store.Settings.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
         ApplyTheme(store.Settings.Theme);
@@ -105,6 +108,8 @@ public sealed partial class MainWindow : Window
             Notice.Text = "Reading the selected folder…";
             if (!await Model.ChangeSourceAsync(result.Path, ChooseProfile, current.Token)) { Notice.Text = ""; return; }
             SourcePrompt.Visibility = Visibility.Collapsed;
+            SlotWidth.Width = MeasureColumn(Model.Rows.Select(r => r.Label).Append("Slot"));
+            DateWidth.Width = MeasureColumn(Model.Rows.Select(r => r.DateSaved).Append("Date saved"));
             Workspace.Visibility = Visibility.Visible;
             Slots.SelectedIndex = 0;
             Notice.Text = "";
@@ -144,6 +149,26 @@ public sealed partial class MainWindow : Window
     private void SelectedRow(object sender, SelectionChangedEventArgs args)
     {
         if (Details is not null) Details.Visibility = Slots.SelectedItem is SaveSlot { State: not SlotState.Empty } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static GridLength MeasureColumn(IEnumerable<string> labels)
+    {
+        var text = new TextBlock();
+        double width = 0;
+        foreach (string label in labels.Distinct())
+        {
+            text.Text = label;
+            text.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            width = Math.Max(width, text.DesiredSize.Width);
+        }
+        return new GridLength(Math.Ceiling(width));
+    }
+
+    private void SizeColumns(object sender, RoutedEventArgs args)
+    {
+        var grid = (Grid)sender;
+        grid.ColumnDefinitions[0].Width = SlotWidth.Width;
+        grid.ColumnDefinitions[2].Width = DateWidth.Width;
     }
 
     private async Task ExportRow(SaveSlot slot, ListViewItem row)
@@ -191,14 +216,14 @@ public sealed partial class MainWindow : Window
             var profile = Model.SelectedProfile;
             var review = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Review operation",
                 Content = pending.Target + "\n\n" + pending.Summary + (source is null ? "\n\nSelect the matching source before checking the export." : ""),
-                PrimaryButtonText = "Choose exported file", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
+                PrimaryButtonText = "Choose export folder", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
             if (await review.ShowAsync() != ContentDialogResult.Primary || source is null || profile is null) return;
-            var picker = new FileOpenPicker(AppWindow.Id) { Title = "Choose the matching exported file" };
-            picker.FileTypeFilter.Add(".dat");
-            var file = await picker.PickSingleFileAsync();
-            if (file is not null)
+            var picker = new FolderPicker(AppWindow.Id) { Title = "Choose the folder containing the reviewed export" };
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is not null)
             {
-                Notice.Text = await Task.Run(() => operations.CheckExport(pending.Id, source, profile, file.Path));
+                string file = Path.Combine(folder.Path, Path.GetFileName(pending.Target));
+                Notice.Text = await Task.Run(() => operations.CheckExport(pending.Id, source, profile, file));
                 UpdateReview();
             }
         }

@@ -121,6 +121,7 @@ public sealed partial class PortableStore : IOriginalRepository
             try
             {
                 using var file = File.Open(output, FileMode.Open, FileAccess.Read, FileShare.Read);
+                RequireOrdinaryFile(output, file.SafeFileHandle);
                 if (file.Length > 16 * 1024 * 1024) throw new InvalidDataException("Choose a new file. The existing file exceeds the protected overwrite limit.");
                 byte[] bytes = new byte[file.Length];
                 file.ReadExactly(bytes);
@@ -147,10 +148,12 @@ public sealed partial class PortableStore : IOriginalRepository
                 "CON" or "NUL" or "AUX" or "PRN" or "CONIN$" or "CONOUT$" ||
             System.Text.RegularExpressions.Regex.IsMatch(name, @"^(COM|LPT)[1-9¹²³](\.|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             throw new InvalidDataException("Choose an ordinary .dat file for original story data.");
-        if (new DriveInfo(Path.GetPathRoot(path)!).DriveFormat != "NTFS") throw new InvalidDataException("This export requires local NTFS storage.");
+        var drive = new DriveInfo(Path.GetPathRoot(path)!);
+        if (drive.DriveType != DriveType.Fixed || drive.DriveFormat != "NTFS") throw new InvalidDataException("This export requires local fixed NTFS storage.");
         RejectLinks(path);
         directory = LongName(directory);
         path = File.Exists(path) ? LongName(path) : Path.Combine(directory, name);
+        if (!path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Choose an ordinary .dat file.");
         string sourceRoot = LongName(source);
         string managedRoot = LongName(root);
         for (var parent = new DirectoryInfo(directory); parent is not null; parent = parent.Parent)

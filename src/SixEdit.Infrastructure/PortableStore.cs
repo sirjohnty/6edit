@@ -24,6 +24,9 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     public static PortableStore Open(string executableFolder)
     {
         var data = Path.Combine(Path.GetFullPath(executableFolder), "Data");
+        var drive = new DriveInfo(Path.GetPathRoot(data)!);
+        if (drive.DriveType != DriveType.Fixed || !drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("This candidate requires a writable local fixed NTFS drive for its portable folder.");
         RejectLinks(data);
         Directory.CreateDirectory(data);
         string lockPath = Path.Combine(data, "store.lock");
@@ -128,14 +131,25 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
 
     private SqliteConnection OpenDatabase(bool create, string? databasePath = null)
     {
+        string database = databasePath ?? At("catalogue.sqlite");
+        foreach (string path in new[] { database, database + "-journal", database + "-wal", database + "-shm" })
+        {
+            RejectLinks(path);
+            if (!File.Exists(path)) continue;
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            RequireOrdinaryFile(path, handle);
+        }
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = databasePath ?? At("catalogue.sqlite"), Pooling = false, DefaultTimeout = 2,
+            DataSource = database, Pooling = false, DefaultTimeout = 2,
             Mode = create ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite
         }.ToString());
         try
         {
             connection.Open();
+            if (!create && (Scalar(connection, "PRAGMA user_version") is not ("1" or "2") ||
+                Scalar(connection, "SELECT store_id FROM schema_meta WHERE version=1") != id.ToString("D")))
+                throw new InvalidDataException("The catalogue version or store identity does not match.");
             if (Scalar(connection, "PRAGMA journal_mode=DELETE") != "delete") throw new IOException("DELETE journal mode unavailable.");
             Scalar(connection, "PRAGMA synchronous=EXTRA");
             Scalar(connection, "PRAGMA foreign_keys=ON");

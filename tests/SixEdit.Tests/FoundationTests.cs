@@ -111,6 +111,28 @@ public class FoundationTests
     }
 
     [TestMethod]
+    public void OversizedComponentAndLockedInputAreDistinctFromBlank()
+    {
+        Example(source, true);
+        var manual = Example(source);
+        string data = Path.Combine(manual, "0");
+        using (var busy = File.Open(data, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.AreEqual(SlotState.Unreadable, reader.Discover(source, default).Single().Slots[1].State);
+        using (var file = File.OpenWrite(data)) file.SetLength(16 * 1024 * 1024 + 1);
+        Assert.AreEqual(SlotState.Unsupported, reader.Discover(source, default).Single().Slots[1].State);
+    }
+
+    [TestMethod]
+    public void TraversalLimitCannotPublishAPartialSource()
+    {
+        Example(source);
+        var path = source;
+        for (int depth = 0; depth < 24; depth++) path = Path.Combine(path, "d");
+        Directory.CreateDirectory(path);
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.Discover(source, default));
+    }
+
+    [TestMethod]
     public async Task CancelledChangeRetainsPreviouslySelectedProfile()
     {
         Example(source);

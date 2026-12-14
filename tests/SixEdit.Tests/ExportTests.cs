@@ -72,6 +72,20 @@ public class ExportTests
     }
 
     [TestMethod]
+    public async Task ExistingNamedStreamIsPreserved()
+    {
+        var source = Local("source");
+        FoundationTests.Example(source);
+        await Select(source);
+        string file = Local("notes.dat");
+        File.WriteAllText(file, "keep these bytes");
+        File.WriteAllText(file + ":fixture", "keep this stream");
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => export.RunAsync(session, session.Current!.Slots[1], file, default));
+        Assert.AreEqual("keep these bytes", File.ReadAllText(file));
+        Assert.AreEqual("keep this stream", File.ReadAllText(file + ":fixture"));
+    }
+
+    [TestMethod]
     public async Task ChangedBytesStopExportBeforePublication()
     {
         var source = Local("source");

@@ -2,11 +2,21 @@
 
 | Case | Configuration | State |
 | --- | --- | --- |
-| Development host | Windows Home 26H2 build 26300.9974 x64, local C: NTFS | Not run at checkpoint |
+| Development host | Windows Home 26H2 build 26300.9974 x64, local C: NTFS | Passed locked build and native launch on this machine |
 | First deployment | Same edition/build x64, fresh offline machine without shared Windows App SDK or .NET, writable NTFS | Not run |
-| Move/update | Closed application, complete folder and Data, same edition/build and local NTFS | Not run |
-| Native interactions | System/light/dark, keyboard, Narrator, high contrast, 100/150/200%, narrow window, native picker and return focus | Not run |
-| Faults | Malformed data, locks, interrupted publication/recovery and independent writers on disposable copies | Not run |
+| Move/update | Closed portable store moved on local NTFS, exact store identity and preferences retained, v1 catalogue protected and migrated | Passed isolated tests. Separate clean-machine update remains not run |
+| Native interactions | Native folder selection, keyboard row menu, Save as, cancellation, retained session and disabled commands | Passed on development desktop. Narrator, contrast themes and display scaling remain not run |
+| Faults | Malformed data, locks, interrupted publication/recovery and independent writers on disposable copies | Passed exercised cases, including child-process termination between component changes. Power interruption and removable media remain not run |
 | Game compatibility | Exact runtime and game build with known progress, load/save/reload | Blocked pending build identity and observed outcomes |
 
 Removable media, remote shares, other Windows builds and other architectures have no support claim.
+
+## Native user review
+
+Launch the executable linked from STATUS.md with its complete folder. The first screen should say “Reading from: No source selected”. Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied and 14 blank rows. Unknown values should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
+
+For remaining accessibility checks, repeat under Narrator, a Windows contrast theme and 150%/200% scaling. Record the candidate ID, configuration, exact control or spoken text, visible keyboard focus, picker cancellation and any clipping after narrowing the window. The details should stack beneath the list at narrow widths.
+
+## Game qualification evidence still needed
+
+Record the exact CNF recomp and game build identifiers and a known in-game slot with independently observed progress. Use a separate disposable game data root, with its complete companion/shared storage, to establish which revision is current and whether each operation preserves unrelated progress. Record baseline load, affected operation, resulting load, in-game save and reload. The supplied example authorises read-only observation. It supplies no destination-game write or load observations.

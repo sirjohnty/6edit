@@ -44,24 +44,7 @@ public sealed partial class PortableStore : IOperationReview
             if (!observed.SequenceEqual(reviewed) ||
                 !observed.Select(c => c.Key).SequenceEqual(expected.Select(c => c.Key), StringComparer.Ordinal))
                 throw new IOException("The reviewed target or affected scope changed.");
-            string backup = At(Path.Combine("backups", operationId.ToString("N")));
-            RejectLinks(backup);
-            Directory.CreateDirectory(backup);
-            var entries = new List<ProtectionFile>();
-            for (int i = 0; i < before.Count; i++)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                var c = before[i];
-                string? hash = observed.Single(f => f.Key == c.Key).Sha256;
-                string? file = null;
-                if (c.Bytes is not null)
-                {
-                    file = i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".bin";
-                    WriteVerified(Path.Combine(backup, file), c.Bytes, hash!);
-                }
-                entries.Add(new(c.Key, file, hash));
-            }
-            PublishJson(Path.Combine(backup, "protection.json"), new Protection(1, id, operationId, adapter.Identity, entries.ToArray()), null);
+            string backup = PreserveScope(operationId, operationId, adapter.Identity, before, observed, cancellation);
             if (!Describe(adapter.ReadScope()).SequenceEqual(observed)) throw new IOException("Target changed after protection. No commit was started.");
             cancellation.ThrowIfCancellationRequested();
             PublishJson(Path.Combine(operation, "commit-intent.json"),
@@ -81,6 +64,52 @@ public sealed partial class PortableStore : IOperationReview
     }
 
     private sealed record Reconciliation(int SchemaVersion, Guid StoreId, Guid OperationId, string Outcome, string Protection);
+
+    private string PreserveScope(Guid operation, Guid backupId, string identity, IReadOnlyList<TargetComponent> scope,
+        IReadOnlyList<ExpectedComponent> hashes, CancellationToken cancellation)
+    {
+        string backup = At(Path.Combine("backups", backupId.ToString("N")));
+        RejectLinks(backup);
+        Directory.CreateDirectory(backup);
+        var entries = new List<ProtectionFile>();
+        var expected = hashes.ToDictionary(c => c.Key, c => c.Sha256, StringComparer.Ordinal);
+        for (int i = 0; i < scope.Count; i++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var component = scope[i];
+            var digest = expected[component.Key];
+            string? file = null;
+            if (component.Bytes is not null)
+            {
+                file = i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".bin";
+                WriteVerified(Path.Combine(backup, file), component.Bytes, digest!);
+            }
+            entries.Add(new(component.Key, file, digest));
+        }
+        PublishJson(Path.Combine(backup, "protection.json"), new Protection(1, id, operation, identity, entries.ToArray()), null);
+        VerifyProtection(backup, operation, identity, hashes);
+        return backup;
+    }
+
+    private void VerifyProtection(string backup, Guid operation, string identity, IReadOnlyList<ExpectedComponent> expected)
+    {
+        var manifest = ReadJson<Protection>(Path.Combine(backup, "protection.json"));
+        if (manifest.SchemaVersion != 1 || manifest.StoreId != id || manifest.OperationId != operation ||
+            manifest.Identity != identity || manifest.Files.Length > 4096 ||
+            !manifest.Files.Select(f => new ExpectedComponent(f.Key, f.Sha256)).OrderBy(f => f.Key, StringComparer.Ordinal).SequenceEqual(expected))
+            throw new InvalidDataException("Affected-target protection failed manifest verification.");
+        for (int i = 0; i < manifest.Files.Length; i++)
+        {
+            var entry = manifest.Files[i];
+            if (entry.Copy is null && entry.Sha256 is null) continue;
+            string name = i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".bin";
+            if (entry.Copy != name) throw new InvalidDataException("Invalid protection component reference.");
+            string file = Path.Combine(backup, name);
+            RejectLinks(file);
+            if (new FileInfo(file).Length > 16 * 1024 * 1024 || Digest(file) != entry.Sha256)
+                throw new InvalidDataException("A protection component failed verification.");
+        }
+    }
 
     public IReadOnlyList<PendingOperation> PendingOperations()
     {
@@ -141,24 +170,10 @@ public sealed partial class PortableStore : IOperationReview
         if (!owns) throw new IOException("A protected operation is in progress.");
         try
         {
+            VerifyProtection(At(Path.Combine("backups", operationId.ToString("N"))), operationId, record.Identity, record.Before);
             var before = freshlySelected.ReadScope();
             var hashes = Describe(before);
-            string backup = At(Path.Combine("backups", Guid.NewGuid().ToString("N")));
-            RejectLinks(backup);
-            Directory.CreateDirectory(backup);
-            var entries = new List<ProtectionFile>();
-            foreach (var component in before)
-            {
-                var hash = hashes.Single(h => h.Key == component.Key).Sha256;
-                string? name = null;
-                if (component.Bytes is not null)
-                {
-                    name = Guid.NewGuid().ToString("N") + ".bin";
-                    WriteVerified(Path.Combine(backup, name), component.Bytes, hash!);
-                }
-                entries.Add(new(component.Key, name, hash));
-            }
-            PublishJson(Path.Combine(backup, "protection.json"), new Protection(1, id, operationId, freshlySelected.Identity, entries.ToArray()), null);
+            string backup = PreserveScope(operationId, Guid.NewGuid(), freshlySelected.Identity, before, hashes, default);
             if (!Describe(freshlySelected.ReadScope()).SequenceEqual(hashes)) throw new IOException("The target changed during review.");
             string outcome = hashes.SequenceEqual(record.After) ? "matches-prepared" :
                 hashes.SequenceEqual(record.Before) ? "matches-prior" : "divergent";

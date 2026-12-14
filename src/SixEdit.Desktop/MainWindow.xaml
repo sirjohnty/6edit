@@ -33,7 +33,7 @@
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
                             <StackPanel Spacing="4">
                                 <Grid Padding="12,8" ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition x:Name="SlotWidth" Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition x:Name="DateWidth" Width="Auto"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="Slot"/><TextBlock Grid.Column="1" Text="Mission"/><TextBlock Grid.Column="2" Text="Date saved"/>
                                 </Grid>
                                 <ListView x:Name="Slots" ItemsSource="{x:Bind Model.Rows, Mode=OneWay}" SelectionMode="Single"
@@ -47,6 +47,11 @@
                                                     <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#EEE5FA"/>
                                                     <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#DECBF1"/>
                                                     <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#D7BEEB"/>
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="HighContrast">
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="{ThemeResource SystemColorHighlightColor}"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="{ThemeResource SystemColorHighlightColor}"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="{ThemeResource SystemColorHighlightColor}"/>
                                                 </ResourceDictionary>
                                                 <ResourceDictionary x:Key="Default">
                                                     <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#41364B"/>
@@ -63,8 +68,8 @@
                                     </ListView.ItemContainerStyle>
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="core:SaveSlot">
-                                            <Grid ColumnSpacing="12">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                                            <Grid ColumnSpacing="12" Loaded="SizeColumns">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="{x:Bind Label}"/><TextBlock Grid.Column="1" Text="{x:Bind Mission}" TextWrapping="Wrap"/>
                                                 <TextBlock Grid.Column="2" Text="{x:Bind DateSaved}" TextWrapping="Wrap"/>
                                             </Grid>
@@ -99,6 +104,7 @@
                     <Button Content="Backups" IsEnabled="False"/>
                     <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
                     <TextBlock Text="6edit · 0.1.0 development build"/>
+                    <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
                 </StackPanel>
                 <TextBlock x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 <Button x:Name="ReviewButton" Content="Review operation" Visibility="Collapsed" Click="ReviewOperation"/>
