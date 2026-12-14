@@ -14,8 +14,28 @@ $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirecto
 $report = Join-Path $run 'observations.txt'
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
 try {
-    $null = Wait-Element 'Save list'
     $null = Wait-Element 'Source: No source selected'
+    $window = Wait-Element '6edit'
+    $heading = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'SavesHeading')))
+    if (!$heading -or $heading.Current.Name -ne 'Saves') { throw 'Expected the main Saves heading' }
+    $toggle = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'TogglePaneButton')))
+    if (!$toggle) { throw 'Missing navigation pane button' }
+    $initialName = $toggle.Current.Name
+    Invoke-Control $toggle
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($toggle.Current.Name -eq $initialName -and $timer.Elapsed.TotalSeconds -lt 3) { Start-Sleep -Milliseconds 50 }
+    if ($toggle.Current.Name -eq $initialName) { throw 'Pane toggle did not report its new state' }
+    Invoke-Control $toggle
+    $null = Wait-Element $initialName
+    $changeBounds = (Wait-Element 'Change source').Current.BoundingRectangle
+    $backups = Wait-Element 'Backups'
+    $backupBounds = $backups.Current.BoundingRectangle
+    if ($backups.Current.IsEnabled -or $backupBounds.Left -lt $changeBounds.Right -or $backupBounds.Top -ne $changeBounds.Top) {
+        throw 'Expected disabled Backups to the right of Change source on the same row'
+    }
+    Observe 'PASS Saves heading, navigation pane toggled both ways, disabled Backups beside Change source'
     if ((Wait-Element 'Import saves').Current.IsEnabled) { throw 'Import unexpectedly enabled' }
     if (!(Test-Path -LiteralPath (Join-Path $copy 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
     Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
@@ -94,8 +114,8 @@ try {
         Observe 'PASS cancelled later source change retained the session profile'
     }
     (Wait-Element 'Settings').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    if ((Wait-Element 'Backups').Current.IsEnabled) { throw 'Backups unexpectedly enabled' }
     $theme = Wait-Element 'Appearance'
+    if (Find-Element 'Backups') { throw 'Backups still appears in Settings' }
     $theme.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-Element 'Dark').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $prefs = Join-Path $copy 'Data/settings.json'
@@ -106,7 +126,7 @@ try {
     if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
     $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
     $null=Wait-Element 'Source: No source selected'
-    Observe 'PASS native Settings, disabled Backups, dark preference persisted and relaunch cleared active source'
+    Observe 'PASS native Settings omits Backups, dark preference persisted and relaunch cleared active source'
 } catch {
     Observe "FAIL $($_.Exception.Message)"
     $process.Refresh()

@@ -5,6 +5,49 @@
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
         PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
+        <NavigationView.PaneToggleButtonStyle>
+            <Style TargetType="Button" BasedOn="{StaticResource PaneToggleButtonStyle}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="ButtonSurface" Height="{TemplateBinding MinHeight}" Margin="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal"/>
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Background" Value="{ThemeResource NavigationViewButtonBackgroundPointerOver}"/>
+                                                <Setter Target="MenuGlyph.Foreground" Value="{ThemeResource NavigationViewButtonForegroundPointerOver}"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Background" Value="{ThemeResource NavigationViewButtonBackgroundPressed}"/>
+                                                <Setter Target="MenuGlyph.Foreground" Value="{ThemeResource NavigationViewButtonForegroundPressed}"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Background" Value="{ThemeResource NavigationViewButtonBackgroundDisabled}"/>
+                                                <Setter Target="MenuGlyph.Foreground" Value="{ThemeResource NavigationViewButtonForegroundDisabled}"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border Width="{TemplateBinding MinWidth}">
+                                    <FontIcon x:Name="MenuGlyph" Glyph="&#xE700;" FontFamily="{TemplateBinding FontFamily}"
+                                        FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}"
+                                        IsTextScaleFactorEnabled="False" AutomationProperties.AccessibilityView="Raw"/>
+                                </Border>
+                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </NavigationView.PaneToggleButtonStyle>
         <NavigationView.MenuItemContainerStyle>
             <Style TargetType="NavigationViewItem">
                 <Setter Property="Template">
@@ -36,13 +79,13 @@
             </Style>
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
-            <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Library" Tag="saves"/>
+            <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
             <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings"/>
         </NavigationView.MenuItems>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,20,24,24" Spacing="16">
                 <StackPanel x:Name="SavesPage" Spacing="16">
-                    <TextBlock Text="Save list" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                    <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
                     <TextBlock Text="{x:Bind Model.Source, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Import saves" IsEnabled="False"/>
@@ -55,6 +98,7 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
+                        <Button Content="Backups" IsEnabled="False"/>
                     </StackPanel>
                     <TextBlock x:Name="SourcePrompt" Text="Choose a save folder using Change source." TextWrapping="Wrap"/>
                     <Grid x:Name="Workspace" ColumnSpacing="16" RowSpacing="16" SizeChanged="LayoutDetails" Visibility="Collapsed">
@@ -132,7 +176,6 @@
                         <ComboBoxItem Content="Use Windows setting" Tag="system"/>
                         <ComboBoxItem Content="Light" Tag="light"/><ComboBoxItem Content="Dark" Tag="dark"/>
                     </ComboBox>
-                    <Button Content="Backups" IsEnabled="False"/>
                     <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
                     <TextBlock Text="6edit · 0.1.0 development build"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>

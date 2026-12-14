@@ -11,3 +11,5 @@ Limit this development candidate's portable store and export paths to local fixe
 The 14 December UI revision labels the selected source as `Source: PC Recomp · <profile folder>`. The native Save as type entry displays `*.dat`. The dialog title and export receipt describe the scope of the exported component.
 
 The Saves and Settings sidebar uses a stationary accent marker on the selected item. Its visibility follows the native selection immediately.
+
+The navigation pane toggle displays a static three-line glyph in each pointer state. The Saves navigation item uses the Windows floppy-disk symbol, and the page heading reads “Saves”. Backups sits immediately to the right of Change source and stays disabled pending a defined management workflow.
