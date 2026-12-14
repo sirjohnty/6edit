@@ -98,8 +98,10 @@
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
-            <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings"/>
         </NavigationView.MenuItems>
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem x:Name="SettingsNav" Content="Settings" Icon="Setting" Tag="settings"/>
+        </NavigationView.FooterMenuItems>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,20,24,24" Spacing="16">
                 <StackPanel x:Name="SavesPage" Spacing="16">

@@ -449,3 +449,6 @@ https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
 
 R065 Microsoft Windows App SDK storage picker specification, consulted 14 December 2026. FileTypeChoices maps display names to allowed extensions. The exact displayed label was checked in the native dialog.
 https://github.com/microsoft/WindowsAppSDK/blob/main/specs/Storage.Pickers/Microsoft.Windows.Storage.Pickers.md
+
+R045 follow-up, 14 December 2026. The author's “Open a save” and CLI sections distinguish the ASAV title and UTC save time from the world clock and describe the saved-at value in Unix seconds. The documented 1.0.2.1 game image digest matched the locally installed image. The read-only 6edit header reader was developed from local component observations. No third-party codec or executable was used.
+https://github.com/Cuebert/gta6-save-editor#open-a-save

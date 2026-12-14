@@ -9,7 +9,8 @@ namespace SixEdit.Adapters.Pc;
 internal static class PcRevision
 {
     private static readonly string[] Names = ["0", "1", "blobs", "manifest"];
-    internal sealed record Inspection(SlotState State, string? Fingerprint = null, OriginalComponent[]? Components = null);
+    internal sealed record Inspection(SlotState State, string? Fingerprint = null, OriginalComponent[]? Components = null,
+        SaveHeaderMetadata? Metadata = null);
 
     internal static Inspection Read(string path, string label, Action count, CancellationToken token, bool capture = false)
     {
@@ -48,6 +49,8 @@ internal static class PcRevision
             }
             if (streams[3].Position != streams[3].Length) return new(SlotState.Unsupported);
 
+            var metadata = label.StartsWith("SARC", StringComparison.Ordinal)
+                ? ReadStoryMetadata(streams[0], streams[1], label) : null;
             var components = new List<OriginalComponent>();
             using var setHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[65536];
@@ -68,8 +71,49 @@ internal static class PcRevision
                 setHash.AppendData(digest); // Four fixed 32-byte hashes in the order defined by Names.
                 if (copy is not null) components.Add(new(Names[i], copy.ToArray(), Convert.ToHexString(digest)));
             }
-            return new(SlotState.Present, Convert.ToHexString(setHash.GetHashAndReset()), components.ToArray());
+            return new(SlotState.Present, Convert.ToHexString(setHash.GetHashAndReset()), components.ToArray(), metadata);
         }
         finally { foreach (var stream in streams) stream.Dispose(); }
+    }
+
+    private static readonly UnicodeEncoding StrictUtf16 = new(false, false, true);
+
+    private static SaveHeaderMetadata? ReadStoryMetadata(Stream data, Stream companion, string label)
+    {
+        const int headerSize = 368;
+        if (data.Length < headerSize) return null;
+        Span<byte> story = stackalloc byte[headerSize];
+        Span<byte> provider = stackalloc byte[296];
+        data.Position = companion.Position = 0;
+        data.ReadExactly(story);
+        companion.ReadExactly(provider);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(story[20..]) != headerSize ||
+            BinaryPrimitives.ReadUInt32LittleEndian(story[360..]) != data.Length ||
+            !story.Slice(296, label.Length).SequenceEqual(Encoding.ASCII.GetBytes(label)) || story[296 + label.Length] != 0)
+            return null;
+
+        // The ASAV and provider headers each carry a 128-code-unit title and a Unix timestamp.
+        string? title = ReadTitle(story.Slice(40, 256));
+        if (title != ReadTitle(provider.Slice(36, 256))) title = null;
+        long seconds = BinaryPrimitives.ReadInt64LittleEndian(story[32..]);
+        DateTimeOffset? savedAt = seconds > 0 && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds() &&
+            seconds == BinaryPrimitives.ReadInt64LittleEndian(provider[16..])
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+        return new(title, savedAt);
+    }
+
+    private static string? ReadTitle(ReadOnlySpan<byte> field)
+    {
+        for (int end = 0; end < field.Length; end += 2)
+        {
+            if (field[end] != 0 || field[end + 1] != 0) continue;
+            try
+            {
+                string title = StrictUtf16.GetString(field[..end]);
+                return string.IsNullOrWhiteSpace(title) || title.Any(char.IsControl) ? null : title;
+            }
+            catch (DecoderFallbackException) { return null; }
+        }
+        return null;
     }
 }

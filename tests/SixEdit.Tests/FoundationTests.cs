@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -108,6 +109,54 @@ public class FoundationTests
         var row = reader.Discover(source, default).Single().Slots[1];
         Assert.AreEqual(SlotState.Unsupported, row.State);
         Assert.AreEqual("Not available", row.DateSaved);
+    }
+
+    [TestMethod]
+    [DataRow("matching", true, true)]
+    [DataRow("different title", false, true)]
+    [DataRow("different date", true, false)]
+    [DataRow("invalid date", true, false)]
+    [DataRow("invalid unicode", false, true)]
+    [DataRow("unterminated title", false, true)]
+    [DataRow("wrong internal slot", false, false)]
+    [DataRow("unknown header", false, false)]
+    public void StoryRowsUseOnlyCorroboratedHeaderFields(string variant, bool hasTitle, bool hasDate)
+    {
+        const string title = "Café 海 🌙";
+        var revision = Example(source);
+        byte[] data = new byte[416], header = new byte[296];
+        "ASAV"u8.CopyTo(data);
+        data[4] = 2;
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20), 368);
+        "SARC0000"u8.CopyTo(data.AsSpan(296));
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(360), data.Length);
+        header[0] = 6;
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), data.Length);
+        long seconds = variant == "invalid date" ? long.MaxValue : 1704067200;
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(32), seconds);
+        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(16), variant == "different date" ? seconds + 1 : seconds);
+        var name = Encoding.Unicode.GetBytes(title);
+        name.CopyTo(data, 40);
+        name.CopyTo(header, 36);
+        switch (variant)
+        {
+            case "different title": header[36] = (byte)'B'; break;
+            case "invalid unicode": data[41] = header[37] = 0xDC; break;
+            case "unterminated title": data.AsSpan(40, 256).Fill(42); header.AsSpan(36, 256).Fill(42); break;
+            case "wrong internal slot": data[303] = (byte)'5'; break;
+            case "unknown header": data[20] = 0; break;
+        }
+        File.WriteAllBytes(Path.Combine(revision, "0"), data);
+        File.WriteAllBytes(Path.Combine(revision, "1"), header);
+        File.SetLastWriteTimeUtc(Path.Combine(revision, "0"), new DateTime(2012, 6, 1, 0, 0, 0, DateTimeKind.Utc));
+        var profile = reader.Discover(source, default).Single();
+        var row = profile.Slots[1];
+        Assert.AreEqual(SlotState.Present, row.State);
+        Assert.AreEqual(hasTitle ? title : "Not available", row.Mission);
+        var expected = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.AreEqual(hasDate ? expected : (DateTimeOffset?)null, row.Header?.SavedAtUtc);
+        Assert.AreEqual(hasDate ? expected.ToLocalTime().ToString("g") : "Not available", row.DateSaved);
+        CollectionAssert.AreEqual(data, reader.Capture(profile, row, default).Components.Single(c => c.Name == "0").Bytes);
     }
 
     [TestMethod]

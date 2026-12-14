@@ -91,7 +91,8 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         (folder.Name.Equals("Data", StringComparison.OrdinalIgnoreCase) && folder.Parent is { } parent &&
          File.Exists(Path.Combine(parent.FullName, "6edit.exe")));
 
-    private sealed record Container(string Label, SlotState State, string[] Paths, string? Fingerprint = null);
+    private sealed record Container(string Label, SlotState State, string[] Paths, string? Fingerprint = null,
+        SaveHeaderMetadata? Metadata = null);
 
     private static Container Inspect(DirectoryInfo folder, string label, string suffix, Action count, CancellationToken token)
     {
@@ -113,7 +114,7 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
                 return new(label, SlotState.Unsupported, paths.ToArray());
             if (paths.Count == 0) return new(label, SlotState.MissingComponent, []);
             var inspection = PcRevision.Read(paths[0], label, count, token);
-            return new(label, inspection.State, paths.ToArray(), inspection.Fingerprint);
+            return new(label, inspection.State, paths.ToArray(), inspection.Fingerprint, inspection.Metadata);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
@@ -131,7 +132,8 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
             string label = $"SARC{(position == 0 ? 15 : position - 1):0000}";
             var matches = containers.Where(c => c.Label == label).ToArray();
             var state = matches.Length switch { 0 => SlotState.Empty, 1 => matches[0].State, _ => SlotState.Ambiguous };
-            slots.Add(new(position, state, matches.SelectMany(c => c.Paths).ToArray(), matches.Length == 1 ? matches[0].Fingerprint : null));
+            var selected = matches.Length == 1 ? matches[0] : null;
+            slots.Add(new(position, state, matches.SelectMany(c => c.Paths).ToArray(), selected?.Fingerprint, selected?.Metadata));
         }
         return new(path, slots);
     }

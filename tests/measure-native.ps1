@@ -50,7 +50,7 @@ try {
                 $button = Wait-Element 'Select Folder'
                 $watch.Restart()
                 Invoke-Control $button
-                $null = Wait-Element 'Autosave, Not available, Not available'
+                $null = Wait-Element 'SaveSlot0' -ById
                 $discoveryMs = $watch.ElapsedMilliseconds
                 $process.Refresh()
                 $results += [ordered]@{ workload=$workload; trial=$sample; startupMs=$startupMs; discoveryMs=$discoveryMs; peakBytes=$process.PeakWorkingSet64 }

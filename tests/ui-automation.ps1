@@ -1,19 +1,21 @@
-function Find-Element([string]$name) {
-    $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+function Find-Element([string]$name, [switch]$ById) {
+    $property = if ($ById) { [System.Windows.Automation.AutomationElement]::AutomationIdProperty }
+                else { [System.Windows.Automation.AutomationElement]::NameProperty }
+    $condition = New-Object System.Windows.Automation.PropertyCondition($property, $name)
     $owners = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
         [System.Windows.Automation.TreeScope]::Children,
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,$process.Id)))
     foreach ($owner in $owners) {
-        if ($owner.Current.Name -eq $name) { return $owner }
+        if ($owner.GetCurrentPropertyValue($property) -eq $name) { return $owner }
         $element = $owner.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
         if ($element) { return $element }
     }
 }
-function Wait-Element([string]$name) {
+function Wait-Element([string]$name, [switch]$ById) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         if ($process.HasExited) { throw "Process exited with $($process.ExitCode) while waiting for $name" }
-        $found = Find-Element $name
+        $found = Find-Element $name -ById:$ById
         if ($found) { return $found }
         Start-Sleep -Milliseconds 150
     } while ($timer.Elapsed.TotalSeconds -lt 15)

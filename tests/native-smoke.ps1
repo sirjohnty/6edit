@@ -13,6 +13,24 @@ Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
 $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
 $report = Join-Path $run 'observations.txt'
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
+function Assert-FooterPlacement {
+    $saves = (Wait-Element 'SavesNav' -ById).Current.BoundingRectangle
+    $settings = (Wait-Element 'SettingsNav' -ById).Current.BoundingRectangle
+    $bounds = $window.Current.BoundingRectangle
+    if ($settings.IsEmpty -or $settings.Top -le $saves.Bottom -or $bounds.Bottom - $settings.Bottom -gt $settings.Height) {
+        throw 'Expected Settings at the bottom of the navigation pane'
+    }
+}
+function Assert-ExampleHeader($row, $file, [string]$slotLabel) {
+    $header = [IO.File]::ReadAllBytes((Join-Path $file.DirectoryName '1'))
+    $title = [Text.Encoding]::Unicode.GetString($header,36,256).Split([char]0)[0]
+    $saved = [DateTimeOffset]::FromUnixTimeSeconds([BitConverter]::ToInt64($header,16)).ToLocalTime()
+    $prefix = "$slotLabel, $title, "
+    $name = $row.Current.Name
+    if (!$title -or !$name.StartsWith($prefix)) { throw 'Unexpected story title in native row' }
+    $date = [DateTime]::Parse($name.Substring($prefix.Length), [Globalization.CultureInfo]::CurrentCulture)
+    if ($date.ToString('yyyy-MM-dd HH:mm') -ne $saved.ToString('yyyy-MM-dd HH:mm')) { throw 'Unexpected saved date in native row' }
+}
 try {
     $null = Wait-Element 'Source: No source selected'
     $window = Wait-Element '6edit'
@@ -23,10 +41,12 @@ try {
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'TogglePaneButton')))
     if (!$toggle) { throw 'Missing navigation pane button' }
     $initialName = $toggle.Current.Name
+    Assert-FooterPlacement
     Invoke-Control $toggle
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($toggle.Current.Name -eq $initialName -and $timer.Elapsed.TotalSeconds -lt 3) { Start-Sleep -Milliseconds 50 }
     if ($toggle.Current.Name -eq $initialName) { throw 'Pane toggle did not report its new state' }
+    Assert-FooterPlacement
     Invoke-Control $toggle
     $null = Wait-Element $initialName
     $changeBounds = (Wait-Element 'Change source').Current.BoundingRectangle
@@ -35,7 +55,7 @@ try {
     if ($backups.Current.IsEnabled -or $backupBounds.Left -lt $changeBounds.Right -or $backupBounds.Top -ne $changeBounds.Top) {
         throw 'Expected disabled Backups to the right of Change source on the same row'
     }
-    Observe 'PASS Saves heading, navigation pane toggled both ways, disabled Backups beside Change source'
+    Observe 'PASS Saves heading, Settings at bottom in both pane states, disabled Backups beside Change source'
     if ((Wait-Element 'Import saves').Current.IsEnabled) { throw 'Import unexpectedly enabled' }
     if (!(Test-Path -LiteralPath (Join-Path $copy 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
     Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
@@ -58,14 +78,17 @@ try {
             (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'1152')))
         $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($requested)
         Invoke-Control (Wait-Element 'Select Folder')
-        $row = Wait-Element 'Autosave, Not available, Not available'
+        $row = Wait-Element 'SaveSlot0' -ById
         $expectedFile = @(Get-ChildItem -LiteralPath $requested -Depth 5 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0015~*' })
         if ($expectedFile.Count -ne 1) { throw 'Expected one Autosave component in the example profile' }
         $profile = $expectedFile[0].Directory.Parent.Parent.FullName
         $null = Wait-Element "Source: PC Recomp $([char]0xB7) $profile"
-        $null = Wait-Element '01, Not available, Not available'
+        Assert-ExampleHeader $row $expectedFile[0] 'Autosave'
+        $manualFile = @(Get-ChildItem -LiteralPath $profile -Depth 2 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0000~*' })
+        if ($manualFile.Count -ne 1) { throw 'Expected one manual 01 component in the example profile' }
+        Assert-ExampleHeader (Wait-Element 'SaveSlot1' -ById) $manualFile[0] '01'
         if ((Wait-Element 'Stats').Current.IsEnabled) { throw 'Stats unexpectedly enabled' }
-        Observe 'PASS selected PC example through native folder dialog and observed Autosave and 01 with unknown metadata and disabled Stats'
+        Observe 'PASS Autosave and 01 display the titles and local save times from the example headers, with Stats disabled'
         $row.SetFocus()
         Add-Type -AssemblyName System.Windows.Forms
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
@@ -84,7 +107,7 @@ try {
         Invoke-Control (Wait-Element 'Cancel')
         $ready = [Diagnostics.Stopwatch]::StartNew()
         while (!(Wait-Element 'Change source').Current.IsEnabled -and $ready.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
-        $row = Wait-Element 'Autosave, Not available, Not available'
+        $row = Wait-Element 'SaveSlot0' -ById
         Observe 'PASS keyboard row menu, disabled write actions and native Save as cancellation'
         $row.SetFocus()
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
@@ -110,7 +133,7 @@ try {
         Invoke-Control (Wait-Element 'PC Recomp')
         $null = Wait-Element 'Choose a PC Recomp save folder'
         Invoke-Control (Wait-Element 'Cancel')
-        $null = Wait-Element 'Autosave, Not available, Not available'
+        $null = Wait-Element 'SaveSlot0' -ById
         Observe 'PASS cancelled later source change retained the session profile'
     }
     (Wait-Element 'Settings').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

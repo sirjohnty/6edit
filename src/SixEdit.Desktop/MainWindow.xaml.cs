@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
         }
         flyout.Opening += (_, _) => Slots.SelectedItem = slot;
         row.ContextFlyout = flyout;
+        AutomationProperties.SetAutomationId(row, $"SaveSlot{slot.Position}");
         AutomationProperties.SetName(row, $"{slot.Label}, {slot.Mission}, {slot.DateSaved}");
     }
 

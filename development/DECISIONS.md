@@ -15,3 +15,7 @@ The Saves and Settings sidebar uses a stationary accent marker on the selected i
 The navigation pane toggle displays a static three-line glyph in each pointer state. The Saves navigation item uses the Windows floppy-disk symbol, and the page heading reads “Saves”. Backups sits immediately to the right of Change source and stays disabled pending a defined management workflow.
 
 The selected sidebar row uses a purple fill in dark mode and lavender in light mode. The stationary accent measures 4 by 24 device-independent pixels. Windows contrast themes keep their native selection brushes. The packaged Windows icon is a byte-for-byte copy of the project artwork supplied as ../icon.ico. Both the executable and the window use that asset.
+
+Saves stays at the top of the navigation pane. Settings uses the native footer in both pane states and opens the same settings page.
+
+For a recognised story header, show its recorded title verbatim in the Mission column and its embedded UTC timestamp in the user's local date and time format. Check the internal slot name and compare each field with the provider copy. A missing, malformed or conflicting field stays unavailable. Completion and gameplay stats require separate evidence.
