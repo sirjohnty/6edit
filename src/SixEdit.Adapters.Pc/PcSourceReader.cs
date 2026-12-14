@@ -5,7 +5,7 @@ using SixEdit.Core;
 
 namespace SixEdit.Adapters.Pc;
 
-public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IOriginalReader
+public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IOriginalReader, IStoryDetailsReader
 {
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -145,7 +145,20 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         if (current?.State != SlotState.Present || current.Fingerprint != slot.Fingerprint ||
             !current.RevisionPaths.SequenceEqual(slot.RevisionPaths))
             throw new InvalidDataException("The source changed. Choose it again before exporting.");
-        var revision = new DirectoryInfo(current.RevisionPaths.Single());
+        return CaptureRevision(current, cancellation);
+    }
+
+    public StoryDetails ReadDetails(SaveSlot slot, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (slot.State != SlotState.Present || slot.Fingerprint is null || slot.RevisionPaths.Count != 1) return new();
+        var components = CaptureRevision(slot, cancellation).Components;
+        return PcStoryBody.Read(components[0].Bytes, components[1].Bytes, cancellation);
+    }
+
+    private static CapturedSlot CaptureRevision(SaveSlot slot, CancellationToken cancellation)
+    {
+        var revision = new DirectoryInfo(slot.RevisionPaths.Single());
         var container = revision.Parent!.Name;
         var inspection = PcRevision.Read(revision.FullName, container.Split('~')[0],
             cancellation.ThrowIfCancellationRequested, cancellation, capture: true);

@@ -168,6 +168,20 @@ public class ExportTests
             string expected = before.Single(pair => pair.Key.Contains(Path.DirectorySeparatorChar + key, StringComparison.Ordinal) && Path.GetFileName(pair.Key) == "0").Value;
             using var result = File.OpenRead(path);
             Assert.AreEqual(expected, Convert.ToHexString(SHA256.HashData(result)));
+            if (Environment.GetEnvironmentVariable("SIXEDIT_EXAMPLE_DETAILS") is { Length: > 0 } observations)
+            {
+                using var evidence = JsonDocument.Parse(File.ReadAllBytes(observations));
+                var row = evidence.RootElement.GetProperty(slot.Label);
+                Assert.AreEqual(expected, row.GetProperty("sha256").GetString());
+                var details = reader.ReadDetails(slot, default);
+                Assert.AreEqual(row.GetProperty("balance").GetInt64(), details.CheckingBalance);
+                Assert.AreEqual(row.GetProperty("playtimeMs").GetInt64(), details.PlaytimeMilliseconds);
+                Assert.AreEqual(row.GetProperty("jasonScore").GetDouble(), details.Jason?.Score);
+                Assert.AreEqual(row.GetProperty("luciaScore").GetDouble(), details.Lucia?.Score);
+                Assert.AreEqual(row.GetProperty("jason").GetString(), details.Jason?.Label);
+                Assert.AreEqual(row.GetProperty("lucia").GetString(), details.Lucia?.Label);
+                Assert.AreEqual(row.GetProperty("relationship").GetString(), details.RelationshipStatus);
+            }
         }
         var after = Snapshot(source);
         CollectionAssert.AreEquivalent(before.ToArray(), after.ToArray());

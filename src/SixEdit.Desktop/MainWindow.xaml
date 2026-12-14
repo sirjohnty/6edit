@@ -53,44 +53,34 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="NavigationViewItem">
-                            <Grid>
-                                <!-- The presenter handles input and hover. The sibling marker tracks selection directly. -->
-                                <primitives:NavigationViewItemPresenter x:Name="NavigationViewItemPresenter"
-                                    Style="{StaticResource MUX_NavigationViewItemPresenterStyleWhenOnLeftPane}"
-                                    Icon="{TemplateBinding Icon}" Content="{TemplateBinding Content}"
-                                    Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}"
-                                    IsTabStop="False" Control.IsTemplateFocusTarget="True">
-                                    <primitives:NavigationViewItemPresenter.Resources>
-                                        <ResourceDictionary>
-                                            <ResourceDictionary.ThemeDictionaries>
-                                                <ResourceDictionary x:Key="Default">
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#705483"/>
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#795C8D"/>
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#654B77"/>
-                                                </ResourceDictionary>
-                                                <ResourceDictionary x:Key="Light">
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#C39ED5"/>
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#B990CD"/>
-                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#B086C5"/>
-                                                </ResourceDictionary>
-                                                <ResourceDictionary x:Key="HighContrast">
-                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelected" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
-                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelectedPointerOver" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
-                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelectedPressed" ResourceKey="SystemControlHighlightListMediumRevealBackgroundBrush"/>
-                                                </ResourceDictionary>
-                                            </ResourceDictionary.ThemeDictionaries>
-                                            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
-                                        </ResourceDictionary>
-                                    </primitives:NavigationViewItemPresenter.Resources>
-                                </primitives:NavigationViewItemPresenter>
-                                <Rectangle Width="4" Height="24"
-                                    RadiusX="{ThemeResource NavigationViewSelectionIndicatorRadius}"
-                                    RadiusY="{ThemeResource NavigationViewSelectionIndicatorRadius}"
-                                    Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"
-                                    Margin="{ThemeResource NavigationViewItemButtonMargin}"
-                                    HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
-                                    AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind IsSelected, Mode=OneWay}"/>
-                            </Grid>
+                            <primitives:NavigationViewItemPresenter x:Name="NavigationViewItemPresenter"
+                                Style="{StaticResource MUX_NavigationViewItemPresenterStyleWhenOnLeftPane}"
+                                Icon="{TemplateBinding Icon}" Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}"
+                                IsTabStop="False" Control.IsTemplateFocusTarget="True">
+                                <primitives:NavigationViewItemPresenter.Resources>
+                                    <ResourceDictionary>
+                                        <ResourceDictionary.ThemeDictionaries>
+                                            <ResourceDictionary x:Key="Default">
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#705483"/>
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#795C8D"/>
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#654B77"/>
+                                            </ResourceDictionary>
+                                            <ResourceDictionary x:Key="Light">
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#C39ED5"/>
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#B990CD"/>
+                                                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#B086C5"/>
+                                            </ResourceDictionary>
+                                            <ResourceDictionary x:Key="HighContrast">
+                                                <StaticResource x:Key="NavigationViewItemBackgroundSelected" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
+                                                <StaticResource x:Key="NavigationViewItemBackgroundSelectedPointerOver" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
+                                                <StaticResource x:Key="NavigationViewItemBackgroundSelectedPressed" ResourceKey="SystemControlHighlightListMediumRevealBackgroundBrush"/>
+                                            </ResourceDictionary>
+                                        </ResourceDictionary.ThemeDictionaries>
+                                        <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
+                                    </ResourceDictionary>
+                                </primitives:NavigationViewItemPresenter.Resources>
+                            </primitives:NavigationViewItemPresenter>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -180,10 +170,11 @@
                                 <Grid ColumnSpacing="12" RowSpacing="16">
                                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                    <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4"><TextBlock Text="Buckme Balance" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
-                                    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4"><TextBlock Text="Playtime" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
-                                    <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4"><TextBlock Text="Criminal Profile" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
-                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="Relationship Status" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4"><TextBlock Text="Buckme Balance" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock x:Name="BalanceValue" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4"><TextBlock Text="Playtime" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock x:Name="PlaytimeValue" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4"><TextBlock Text="Criminal Profile" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock x:Name="JasonValue" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="LuciaValue" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="Relationship Status" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock x:Name="RelationshipValue" TextWrapping="Wrap"/></StackPanel>
                                 </Grid>
                                 <Button Content="Stats" IsEnabled="False"/>
                             </StackPanel>

@@ -18,7 +18,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             var store = PortableStore.Open(AppContext.BaseDirectory);
             var reader = new PcSourceReader(Path.Combine(AppContext.BaseDirectory, "Data"));
             var session = new SaveSession(reader);
-            window = new MainWindow(new SavesViewModel(session, new OriginalExport(reader, store)), store, store, store.Notice);
+            window = new MainWindow(new SavesViewModel(session, new OriginalExport(reader, store), reader), store, store, store.Notice);
             window.Closed += (_, _) => store.Dispose();
         }
         catch (Exception ex)

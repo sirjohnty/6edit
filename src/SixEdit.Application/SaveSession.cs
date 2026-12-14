@@ -2,6 +2,11 @@ using SixEdit.Core;
 
 namespace SixEdit.Application;
 
+public interface IStoryDetailsReader
+{
+    StoryDetails ReadDetails(SaveSlot slot, CancellationToken cancellation);
+}
+
 public interface IPcSourceReader
 {
     IReadOnlyList<SaveProfile> Discover(string selectedFolder, CancellationToken cancellation);

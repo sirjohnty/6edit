@@ -21,6 +21,7 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="[2.7.2]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.3231]" PrivateAssets="all" />
     <Content Update="Assets/background.png;Assets/icon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Notices/gta6-save-to-anything.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="UseProductHost" BeforeTargets="ComputeRunArguments">
     <PropertyGroup><RunCommand>$(TargetDir)6edit.exe</RunCommand></PropertyGroup>

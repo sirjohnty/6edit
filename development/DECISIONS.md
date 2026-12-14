@@ -10,11 +10,11 @@ Limit this development candidate's portable store and export paths to local fixe
 
 The 14 December UI revision labels the selected source as `Source: PC Recomp · <profile folder>`. The native Save as type entry displays `*.dat`. The dialog title and export receipt describe the scope of the exported component.
 
-The Saves and Settings sidebar uses a stationary accent marker on the selected item. Its visibility follows the native selection immediately.
+The selected sidebar item uses its background fill alone. This supersedes the earlier stationary accent line.
 
 The navigation pane toggle displays a static three-line glyph in each pointer state. The Saves navigation item uses the Windows floppy-disk symbol, and the page heading reads “Saves”. Backups sits immediately to the right of Change source and stays disabled pending a defined management workflow.
 
-The selected sidebar row uses a purple fill in dark mode and lavender in light mode. The stationary accent measures 4 by 24 device-independent pixels. Windows contrast themes keep their native selection brushes. The packaged Windows icon is a byte-for-byte copy of the project artwork supplied as ../icon.ico. Both the executable and the window use that asset.
+The selected sidebar row uses a purple fill in dark mode and lavender in light mode. Windows contrast themes keep their native selection brushes. The packaged Windows icon is a byte-for-byte copy of the project artwork supplied as ../icon.ico. Both the executable and the window use that asset.
 
 Saves stays at the top of the navigation pane. Settings uses the native footer in both pane states and opens the same settings page.
 
@@ -23,3 +23,5 @@ For a recognised story header, show its recorded title verbatim in the Mission c
 Append a whole-number completion percentage to an available story title when the recognised ASAV layout supplies a finite value from 0 through 100. The supplied menus show 17% for a recorded 16.83. 6edit rounds to the nearest integer, rounding exact half points upward as a display convention. The game screenshots establish the 17% case.
 
 This checkout stores its generated artifacts and dedicated toolchain under the sibling other/artifacts directory. The checkout-local path setting supports the scripts and direct MSBuild evaluation.
+
+Read gameplay details on selection from the fingerprinted PC revision. Verify the provider digest, decode the recognised ASAV/JSAV body in memory, and query only the character, statistics and banking sections. Show the final checking balance when it agrees with the matching account owner's bank statistic. Use the shared playing-time statistic and resolve characters by identity. Map observed labels and retain the numeric score when a label is unknown. The game menu supplied for this PC progress state places saved relationship level 2 at Crazy in Love (3/4). Keep the shared placeholder artwork until per-mission images can be identified.

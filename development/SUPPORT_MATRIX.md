@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | PC Recomp explicit folder selection | Native picker and bounded CNF layout reader | Single-session source, nested profiles, four components. No automatic reads of previous game folders. |
 | PC structural story rows | Autosave corresponds to SARC0015, manual 01–15 to SARC0000–0014 for this observed layout | Two-slot example and synthetic controls. Directory association has no game-build validation. |
-| Save metadata | Recorded title and date from matching story/provider fields. Whole-number completion from a recognised ASAV v2 kind-1 mode-3 story header. | The Save and Load screenshots agree with the supplied manual and Autosave rows at 17%. Other progress levels on this installation await further game observations. Buckme Balance, playtime, Criminal Profile and Relationship Status remain unavailable. |
+| Save metadata | Recorded title, date and whole-number completion from the recognised PC headers | Save and Load screens agree with both example rows at 17%. |
+| Selected story details | Shared Buckme checking balance, total playtime, Jason and Lucia's individual criminal profiles and shared relationship status | Both example stories decode independently. The supplied gameplay screens confirm the balance, both Hardened labels and Crazy in Love (3/4). Unmapped profile and relationship labels fall back to the stored score. The artwork is a placeholder. |
 | Original-data export | Targeted Save as, unchanged component 0 only | Complete four-component input retained in adjacent Data. Output is a .dat data component without game packaging. |
 | Import, Replace, Delete | Disabled | Current revision authority, complete affected scope and output integrity rules need exact-build game evidence. |
 | Edit, Stats, Backups management | Disabled | Scope awaits product decisions. |

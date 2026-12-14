@@ -456,3 +456,9 @@ https://github.com/Cuebert/gta6-save-editor#open-a-save
 R045 completion follow-up, 14 December 2026. The published story-header reader identifies the summary percentage as a little-endian float at byte 344. The author's separate Company Cars test records a 70.29% header and a 70% game menu. Independently compared the local 16.83% headers with the user's two 17% game rows.
 https://github.com/Cuebert/gta6-save-editor/blob/main/lib/story.cjs
 https://github.com/Cuebert/gta6-save-editor#chapter-4-donor-test
+
+R066 Noamb15, published ASAV mode-3 format parameters. The local C# read path uses the .NET AES primitive with these fixed format parameters.
+https://github.com/Noamb15/gta6-save-to-anything/blob/main/src/params.rs
+
+R067 Save Garage 1.59.1 schema research for ASAV checksums, JSAV character identities, temperament, ledger entries and stat columns. The selected PC slots were decoded independently and compared with the user's in-game observations.
+https://github.com/NotHGM/save-garage/tree/main/engine

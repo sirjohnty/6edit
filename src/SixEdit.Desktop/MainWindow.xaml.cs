@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
     private readonly IPreferencesStore store;
     private readonly IOperationReview operations;
     private CancellationTokenSource? discovery;
+    private CancellationTokenSource? detailRead;
     private WindowBounds? normalBounds;
     private bool ready;
 
@@ -55,6 +56,7 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex) { Notice.Text = "Window preferences could not be saved. " + ex.Message; }
         };
+        Closed += (_, _) => detailRead?.Cancel();
     }
 
     private void RestoreBounds()
@@ -147,9 +149,40 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(row, $"{slot.Label}, {slot.Mission}, {slot.DateSaved}");
     }
 
-    private void SelectedRow(object sender, SelectionChangedEventArgs args)
+    private async void SelectedRow(object sender, SelectionChangedEventArgs args)
     {
-        if (Details is not null) Details.Visibility = Slots.SelectedItem is SaveSlot { State: not SlotState.Empty } ? Visibility.Visible : Visibility.Collapsed;
+        detailRead?.Cancel();
+        if (Details is null) return;
+        var slot = Slots.SelectedItem as SaveSlot;
+        Details.Visibility = slot is { State: not SlotState.Empty } ? Visibility.Visible : Visibility.Collapsed;
+        if (slot?.State != SlotState.Present) { ShowDetails(new()); return; }
+
+        using var request = new CancellationTokenSource();
+        detailRead = request;
+        ShowDetails(new(), "Reading…");
+        try
+        {
+            var values = await Model.ReadDetailsAsync(slot, request.Token);
+            if (!request.IsCancellationRequested) ShowDetails(values);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (!request.IsCancellationRequested) ShowDetails(new());
+        }
+        finally { if (ReferenceEquals(detailRead, request)) detailRead = null; }
+    }
+
+    private void ShowDetails(StoryDetails details, string missing = "Not available")
+    {
+        BalanceValue.Text = details.CheckingBalance is long balance ? $"${balance:N0}" : missing;
+        PlaytimeValue.Text = details.PlaytimeMilliseconds is long ms
+            ? $"{ms / 3_600_000}h {ms / 60_000 % 60:00}m {ms / 1_000 % 60:00}s" : missing;
+        string Profile(CriminalProfile? profile) =>
+            profile is null ? missing : profile.Label ?? $"Score {profile.Score:0.##}";
+        JasonValue.Text = $"Jason Duval: {Profile(details.Jason)}";
+        LuciaValue.Text = $"Lucia Caminos: {Profile(details.Lucia)}";
+        RelationshipValue.Text = details.RelationshipStatus ?? missing;
     }
 
     private static GridLength MeasureColumn(IEnumerable<string> labels)

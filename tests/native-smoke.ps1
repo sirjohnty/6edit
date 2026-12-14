@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Candidate, [string]$ExampleFolder)
+param([Parameter(Mandatory=$true)][string]$Candidate, [string]$ExampleFolder, [string]$ExampleDetails)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -96,6 +96,27 @@ try {
         $manualFile = @(Get-ChildItem -LiteralPath $profile -Depth 2 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0000~*' })
         if ($manualFile.Count -ne 1) { throw 'Expected one manual 01 component in the example profile' }
         Assert-ExampleHeader (Wait-Element 'SaveSlot1' -ById) $manualFile[0] '01'
+        if ($ExampleDetails) {
+            $evidence = Get-Content -Raw -LiteralPath $ExampleDetails | ConvertFrom-Json
+            foreach ($label in @('Autosave','01')) {
+                $expected = $evidence.$label
+                $file = if ($label -eq 'Autosave') { $expectedFile[0] } else { $manualFile[0] }
+                if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne $expected.sha256) { throw 'Details evidence belongs to another save' }
+                if ($label -eq '01') {
+                    (Wait-Element 'SaveSlot1' -ById).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                }
+                $null = Wait-Element $expected.playtime
+                $null = Wait-Element ('$' + ('{0:N0}' -f $expected.balance))
+                $null = Wait-Element ("Jason Duval: " + $expected.jason)
+                $null = Wait-Element ("Lucia Caminos: " + $expected.lucia)
+                $null = Wait-Element $expected.relationship
+            }
+            (Wait-Element 'SaveSlot2' -ById).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            if (Find-Element ("Lucia Caminos: " + $evidence.'01'.lucia)) { throw 'Empty slot retained the previous details' }
+            $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $null = Wait-Element $evidence.Autosave.playtime
+            Observe 'PASS per-slot playtime, checking balance, two named profiles, relationship tier and empty selection'
+        }
         if ((Wait-Element 'Stats').Current.IsEnabled) { throw 'Stats unexpectedly enabled' }
         Observe 'PASS Autosave and 01 display the titles and local save times from the example headers, with Stats disabled'
         $row.SetFocus()

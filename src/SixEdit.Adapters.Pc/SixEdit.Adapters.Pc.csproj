@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="SixEdit.Tests" />
     <ProjectReference Include="../SixEdit.Application/SixEdit.Application.csproj" />
   </ItemGroup>
 </Project>
