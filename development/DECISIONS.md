@@ -3,3 +3,7 @@
 Use the 6edit master 1.2 and the later name/layout decisions. Keep the existing README and frozen UI archive. Use the repository-local SDK when available and isolated package/build outputs. Ship the full unpackaged x64 WinUI directory. Keep user Data next to the actual application. Source access is explicit per session.
 
 Use the observed PC container layout only for structural, read-only evidence. The prototype's slot labels have a documented working mapping. No writer, account identity, mission or timestamp follows from directory names.
+
+Use a single named Windows mutex for the initial protected effect path across 6edit stores. Overlapping targets are serialised conservatively. Each operation also protects its entire declared scope, rechecks it, records durable intent and verifies the target. The mutex gives no ownership over external writers. An unresolved effect requires review against freshly selected matching context. Keep a verified copy of current state during reconciliation. Never replay an interrupted writer automatically.
+
+Limit this development candidate's portable store and export paths to local fixed NTFS. Export is the four-file dataset's original story-data component with a .dat extension. Ordinary existing exports receive verified protection. Additional NTFS streams or hard links are outside this overwrite scope. Unknown game metadata stays unavailable.

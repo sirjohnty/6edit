@@ -14,3 +14,19 @@ Reference date 14 December 2026. Observer is Codex local commands and Windows UI
 | 20261214T124429094Z-6afdd0ca | 14/14 passed including the opt-in real example. The actual reader recognised Autosave and 01 plus 14 blanks. Independent original file-0 hashes matched both exports and all 16 source files retained their hashes. SQLite migration snapshot and damaged settings fallback passed on isolated temporary stores. |
 
 The opt-in test receives the folder through SIXEDIT_EXAMPLE_FOLDER only in the test process. Ordinary launches have no configured game folder. Test output .dat files and copies of private components were confined to disposable test stores. The original location was opened for read access only.
+
+## Reviewed native candidate
+
+Source 846f842, candidate 20261214T130116414Z-c315e54a. The solution built in Release with zero warnings/errors. All 25 MSTest cases ran and passed, with zero skipped. Commands and the environment-scoped example option are in BUILD.md and RESUME_PROMPT.md.
+
+| Local evidence | Observation |
+| --- | --- |
+| artifacts/logs/20261214T130016419Z-46ba5d50/SixEdit.Tests_net10.0_x64.trx | Independent original byte comparisons, two real slots, missing/locked/oversized/ambiguous data, depth limit, cancellation and source retention. Disposable cases covered SQLite policy readback, migration protection, interruption during bootstrap, closed move, damaged settings, shared-target contention, partial effects, failure during recovery and changed targets. A separate test process exited with code 89 between two filesystem effects. The next owner found both original protected files, the durable intent and the mixed target state. Named-stream overwrite was refused with both streams preserved. |
+| artifacts/logs/20261214T130023519Z-af197894/build.binlog | Locked six-project Release build passed. |
+| artifacts/logs/20261214T130116414Z-c315e54a/publish.binlog | Self-contained x64 publication passed. All 535 files, the exact copied PNG and 47 build-input hashes were independently checked. |
+| artifacts/native-checks/6eafc94a-de89-4813-8b02-6216991af09d/observations.txt | Separate native copy, alternate working directory. Real PC picker opened, Cancel retained no source, subsequent explicit example selection showed both expected rows. Shift+F10 opened the row menu, write commands were disabled, native Save as cancellation retained the slot, successful native Save as produced original Autosave bytes by independent digest. Later Change source cancellation retained the profile. Settings applied/persisted dark, Backups remained disabled, relaunch cleared source. |
+| artifacts/performance/2f999e01-9d7c-482e-bef2-d0d58ba36cb2/samples.json | Ten new-process trials per workload. Raw UI timings and working sets recorded. |
+
+During development the operation fault fixture initially failed to count reads when its optional callback was unset. The test suite caught the missing injection. Correcting the fixture produced the observed recovery failure. Earlier UI Automation failures exposed a disabled-button timing race in the driver and an incorrect native edit-control identifier. The final native checks used the actual Windows edit control and verified the resulting files.
+
+Separate clean offline machine, Narrator, contrast accessibility and multiple display scales are pending. Host discovery found no Windows Sandbox executable or Hyper-V Get-VM command. Game load/save/reload has no observation from this candidate.

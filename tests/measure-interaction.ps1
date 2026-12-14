@@ -1,0 +1,43 @@
+param([Parameter(Mandatory=$true)][string]$Candidate)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+. (Join-Path $PSScriptRoot 'ui-automation.ps1')
+$payload = (Resolve-Path -LiteralPath $Candidate).Path
+if (Test-Path -LiteralPath (Join-Path $payload 'Data')) {throw 'Use a pristine payload.'}
+$run = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "../artifacts/performance/$([Guid]::NewGuid())")).FullName
+$copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
+Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
+$process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
+$timings = @()
+function Observe-EnabledControl([string]$name, [Diagnostics.Stopwatch]$watch) {
+    do {
+        $item=Find-Element $name
+        if ($item -and $item.Current.IsEnabled -and !$item.Current.IsOffscreen) { return $watch.Elapsed.TotalMilliseconds }
+        Start-Sleep -Milliseconds 5
+    } while ($watch.Elapsed.TotalSeconds -lt 5)
+    throw "Visible enabled control missing: $name"
+}
+try {
+    $null = Wait-Element 'Reading from: No source selected'
+    foreach ($sample in 1..10) {
+        $change = Wait-Element 'Change source'
+        $invoke = $change.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $invoke.Invoke()
+        $feedback = Observe-EnabledControl 'PC Recomp' $watch
+        Invoke-Control (Wait-Element 'PC Recomp')
+        $null = Wait-Element 'Choose a PC Recomp save folder'
+        $cancel = (Wait-Element 'Cancel').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $watch.Restart()
+        $cancel.Invoke()
+        $cancelMs = Observe-EnabledControl 'Change source' $watch
+        $null = Wait-Element 'Reading from: No source selected'
+        $timings += [ordered]@{trial=$sample; menuFeedbackMs=$feedback; pickerCancelMs=$cancelMs}
+    }
+    ConvertTo-Json -InputObject $timings | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $run 'interaction.json')
+    Write-Host (Join-Path $run 'interaction.json')
+} finally {
+    if (!$process.HasExited) { $null=$process.CloseMainWindow(); $null=$process.WaitForExit(3500) }
+    if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
+}
