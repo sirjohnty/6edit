@@ -1,0 +1,13 @@
+# Local Windows x64 build
+
+Run the scripts in Windows PowerShell from any working directory, passing the absolute path to the script when outside the checkout. Supply SDK 10.0.405 on PATH or extract Microsoft's verified win-x64 SDK ZIP into artifacts/tools/dotnet. Read the SHA-512 from Microsoft's 10.0 release metadata. First restore needs nuget.org access. The offline package cache lives in artifacts/tools/packages.
+
+```powershell
+.\scripts\build.ps1
+.\scripts\test.ps1
+.\scripts\publish-portable.ps1
+```
+
+Release is the default. Build and test also accept -Configuration Debug. On this host the default PowerShell script policy was Restricted. Use `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\build.ps1` and the same invocation for test and publish. This scopes the policy to that child process. Use build.ps1 -UpdateLocks only for deliberate graph creation/servicing and review the resulting package locks. Ordinary builds/tests/publication use locked restore. The scripts fail on an unsuccessful child command. Per-invocation logs are under artifacts/logs. Build and intermediate outputs use the SDK artifacts layout.
+
+Publish creates a fresh artifacts/portable/{buildId}/win-x64 folder with an adjacent manifest.json covering source inputs and distribution bytes. A failed staging folder is not a release. Launch 6edit.exe inside the complete folder. Keep a compatible closed store as a complete Data directory, including journals. New builds do not automatically adopt it.

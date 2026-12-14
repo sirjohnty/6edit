@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SixEdit.Core/SixEdit.Core.csproj" />
+    <Project Path="src/SixEdit.Application/SixEdit.Application.csproj" />
+    <Project Path="src/SixEdit.Adapters.Pc/SixEdit.Adapters.Pc.csproj" />
+    <Project Path="src/SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
+    <Project Path="src/SixEdit.Desktop/SixEdit.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SixEdit.Tests/SixEdit.Tests.csproj" />
+  </Folder>
+</Solution>

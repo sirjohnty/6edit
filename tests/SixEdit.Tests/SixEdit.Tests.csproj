@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="[4.5.3]" />
+    <ProjectReference Include="../../src/SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/SixEdit.Adapters.Pc/SixEdit.Adapters.Pc.csproj" />
+  </ItemGroup>
+  <PropertyGroup><EnableMSTestRunner>true</EnableMSTestRunner></PropertyGroup>
+</Project>

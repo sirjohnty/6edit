@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SixEdit.Desktop</AssemblyName>
+    <RootNamespace>SixEdit.Desktop</RootNamespace>
+    <Product>6edit</Product>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishSingleFile>false</PublishSingleFile>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SixEdit.Application/SixEdit.Application.csproj" />
+    <ProjectReference Include="../SixEdit.Adapters.Pc/SixEdit.Adapters.Pc.csproj" />
+    <ProjectReference Include="../SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="[2.7.2]" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.3231]" PrivateAssets="all" />
+    <Content Update="Assets/background.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="UseProductHost" BeforeTargets="ComputeRunArguments">
+    <PropertyGroup><RunCommand>$(TargetDir)6edit.exe</RunCommand></PropertyGroup>
+  </Target>
+  <Target Name="NameBuildHost" AfterTargets="Build" Condition="Exists('$(TargetDir)$(AssemblyName).exe')">
+    <Move SourceFiles="$(TargetDir)$(AssemblyName).exe" DestinationFiles="$(TargetDir)6edit.exe" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pri" DestinationFiles="$(TargetDir)resources.pri" />
+  </Target>
+  <Target Name="NamePublishedHost" AfterTargets="Publish" Condition="Exists('$(PublishDir)$(AssemblyName).exe')">
+    <Move SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFiles="$(PublishDir)6edit.exe" />
+    <ItemGroup>
+      <AppMarkup Include="$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)resources.pri" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AppMarkup)" DestinationFolder="$(PublishDir)" />
+  </Target>
+</Project>

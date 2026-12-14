@@ -1,0 +1,108 @@
+<Window x:Class="SixEdit.Desktop.MainWindow" Title="6edit"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:SixEdit.Core">
+    <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
+        <NavigationView.MenuItems>
+            <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Library" Tag="saves"/>
+            <NavigationViewItem Content="Settings" Icon="Setting" Tag="settings"/>
+        </NavigationView.MenuItems>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,24" Spacing="16">
+                <StackPanel x:Name="SavesPage" Spacing="16">
+                    <TextBlock Text="Save list" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                    <TextBlock Text="{x:Bind Model.Source, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Import saves" IsEnabled="False"/>
+                        <Button x:Name="ChangeButton" Content="Change source">
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="PC Recomp" Click="PickFolder"/>
+                                    <MenuFlyoutItem Text="Xbox Series X|S" IsEnabled="False"/>
+                                    <MenuFlyoutItem Text="PlayStation 5" IsEnabled="False"/>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="SourcePrompt" Text="Choose a save folder using Change source." TextWrapping="Wrap"/>
+                    <Grid x:Name="Workspace" ColumnSpacing="16" RowSpacing="16" SizeChanged="LayoutDetails" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition x:Name="DetailWidth" Width="*"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Border Padding="8" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel Spacing="4">
+                                <Grid Padding="12,8" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Slot"/><TextBlock Grid.Column="1" Text="Mission"/><TextBlock Grid.Column="2" Text="Date saved"/>
+                                </Grid>
+                                <ListView x:Name="Slots" ItemsSource="{x:Bind Model.Rows, Mode=OneWay}" SelectionMode="Single"
+                                    SelectionChanged="SelectedRow" SingleSelectionFollowsFocus="True" AutomationProperties.Name="Save slots"
+                                    ContainerContentChanging="PrepareRow">
+                                    <ListView.Resources>
+                                        <ResourceDictionary>
+                                            <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#EEE5FA"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#DECBF1"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#D7BEEB"/>
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Default">
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#41364B"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#5D446F"/>
+                                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#694E7B"/>
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                        </ResourceDictionary>
+                                    </ListView.Resources>
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Padding" Value="12,3"/><Setter Property="MinHeight" Value="32"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="core:SaveSlot">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{x:Bind Label}"/><TextBlock Grid.Column="1" Text="{x:Bind Mission}" TextWrapping="Wrap"/>
+                                                <TextBlock Grid.Column="2" Text="{x:Bind DateSaved}" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="Details" Grid.Column="1" Padding="16" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel Spacing="16">
+                                <Image Source="ms-appx:///Assets/background.png" Stretch="Uniform" AutomationProperties.Name="Placeholder artwork"/>
+                                <Grid ColumnSpacing="12" RowSpacing="16">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4"><TextBlock Text="Buckme Balance" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4"><TextBlock Text="Playtime" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4"><TextBlock Text="Criminal Profile" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="Relationship Status" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="Not available" TextWrapping="Wrap"/></StackPanel>
+                                </Grid>
+                                <Button Content="Stats" IsEnabled="False"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+                <StackPanel x:Name="SettingsPage" Spacing="16" Visibility="Collapsed">
+                    <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
+                    <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="ChooseTheme">
+                        <ComboBoxItem Content="Use Windows setting" Tag="system"/>
+                        <ComboBoxItem Content="Light" Tag="light"/><ComboBoxItem Content="Dark" Tag="dark"/>
+                    </ComboBox>
+                    <Button Content="Backups" IsEnabled="False"/>
+                    <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                    <TextBlock Text="6edit · 0.1.0 development build"/>
+                </StackPanel>
+                <TextBlock x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                <Button x:Name="ReviewButton" Content="Review operation" Visibility="Collapsed" Click="ReviewOperation"/>
+            </StackPanel>
+        </ScrollViewer>
+    </NavigationView>
+</Window>

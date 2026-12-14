@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SixEdit.Core/SixEdit.Core.csproj" />
+  </ItemGroup>
+</Project>

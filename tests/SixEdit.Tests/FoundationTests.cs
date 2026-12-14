@@ -1,0 +1,220 @@
+using System.Text;
+using Microsoft.Data.Sqlite;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SixEdit.Adapters.Pc;
+using SixEdit.Application;
+using SixEdit.Core;
+using SixEdit.Infrastructure;
+
+namespace SixEdit.Tests;
+
+[TestClass]
+public class FoundationTests
+{
+    private string root = null!;
+    private string source = null!;
+    private string app = null!;
+    private PcSourceReader reader = null!;
+    [TestInitialize]
+    public void Start()
+    {
+        root = Directory.CreateTempSubdirectory("SixEdit-test-").FullName;
+        source = Directory.CreateDirectory(Path.Combine(root, "selection")).FullName;
+        app = Directory.CreateDirectory(Path.Combine(root, "payload")).FullName;
+        reader = new(Path.Combine(app, "Data"));
+    }
+
+    [TestCleanup]
+    public void End()
+    {
+        var actual = new DirectoryInfo(Path.GetFullPath(root));
+        if (!actual.Name.StartsWith("SixEdit-test-", StringComparison.Ordinal) ||
+            !string.Equals(actual.Parent?.FullName.TrimEnd('\\'), Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Unexpected disposable test root.");
+        actual.Delete(true);
+    }
+
+    // Expected literals from the documented four-string layout; all save content is invented.
+    internal static string Example(string profile, bool auto = false, string revision = "v4")
+    {
+        string label = auto ? "SARC0015" : "SARC0000";
+        string container = auto ? "SARC0015~f3ad35e1a05a7da0" : "SARC0000~f3a9b4e1a0576c96";
+        string path = Directory.CreateDirectory(Path.Combine(profile, container, revision)).FullName;
+        File.WriteAllBytes(Path.Combine(path, "0"), [65,83,65,86,2,0,0,0,42]);
+        var header = new byte[296];
+        header[0] = 6;
+        header[4] = 9;
+        File.WriteAllBytes(Path.Combine(path, "1"), header);
+        File.WriteAllBytes(Path.Combine(path, "blobs"), [2,0,0,0]);
+        File.WriteAllBytes(Path.Combine(path, "manifest"), Encoding.ASCII.GetBytes(
+            "\b\0\0\0" + label + "\b\0\0\0" + label + "\u000e\0\0\0Save Game Data\u0010\0\0\0Save Game Header"));
+        return path;
+    }
+
+    [TestMethod]
+    public void FreshSessionAndCancelledPickerNeverDiscover()
+    {
+        var session = new SaveSession(new UnexpectedReader());
+        Assert.IsNull(session.Current);
+        Assert.IsFalse(session.ChangeSourceAsync(null, _ => throw new AssertFailedException(), default).GetAwaiter().GetResult());
+    }
+
+    private sealed class UnexpectedReader : IPcSourceReader
+    {
+        public IReadOnlyList<SaveProfile> Discover(string folder, CancellationToken token) => throw new AssertFailedException("Unexpected external read");
+    }
+
+    [TestMethod]
+    public void NestedTwoOccupiedAndFourteenBlanks()
+    {
+        string profile = Path.Combine(source, "saves", "local", "namespace");
+        Example(profile);
+        Example(profile, true);
+        var result = reader.Discover(source, default).Single();
+        Assert.AreEqual(profile, result.Folder);
+        Assert.AreEqual(16, result.Slots.Count);
+        Assert.AreEqual("Autosave", result.Slots[0].Label);
+        Assert.AreEqual("01", result.Slots[1].Label);
+        Assert.AreEqual("15", result.Slots[15].Label);
+        Assert.AreEqual(2, result.Slots.Count(s => s.State == SlotState.Present));
+        Assert.AreEqual(14, result.Slots.Count(s => s.State == SlotState.Empty));
+        Assert.AreEqual("Not available", result.Slots[0].DateSaved);
+    }
+
+    [TestMethod]
+    public void DuplicateRevisionAndMissingCompanionAreOccupied()
+    {
+        Example(source, true);
+        Example(source, true, "v999");
+        var manual = Example(source);
+        // Keep one positive profile witness independent of damaged story rows.
+        var player = Directory.CreateDirectory(Path.Combine(source, "Player~333dc56ddffd8ea0", "v1")).FullName;
+        foreach (var file in Directory.GetFiles(manual)) File.Copy(file, Path.Combine(player, Path.GetFileName(file)));
+        File.WriteAllBytes(Path.Combine(player, "manifest"), Encoding.ASCII.GetBytes(
+            "\u0006\0\0\0Player\u0006\0\0\0Player\u000e\0\0\0Save Game Data\u0010\0\0\0Save Game Header"));
+        File.Delete(Path.Combine(manual, "1"));
+        var slots = reader.Discover(source, default).Single().Slots;
+        Assert.AreEqual(SlotState.Ambiguous, slots[0].State);
+        Assert.AreEqual(2, slots[0].RevisionPaths.Count);
+        Assert.AreEqual(SlotState.MissingComponent, slots[1].State);
+    }
+
+    [TestMethod]
+    public void InvalidManifestCannotProvideGameMetadata()
+    {
+        Example(source, true);
+        var manual = Example(source);
+        File.WriteAllBytes(Path.Combine(manual, "manifest"), [255,255,255,255]);
+        var row = reader.Discover(source, default).Single().Slots[1];
+        Assert.AreEqual(SlotState.Unsupported, row.State);
+        Assert.AreEqual("Not available", row.DateSaved);
+    }
+
+    [TestMethod]
+    public async Task CancelledChangeRetainsPreviouslySelectedProfile()
+    {
+        Example(source);
+        var session = new SaveSession(reader);
+        Assert.IsTrue(await session.ChangeSourceAsync(source, _ => throw new AssertFailedException(), default));
+        var previous = session.Current;
+        Example(Path.Combine(source, "other"));
+        Assert.IsFalse(await session.ChangeSourceAsync(source, _ => Task.FromResult<SaveProfile?>(null), default));
+        Assert.AreSame(previous, session.Current);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => session.ChangeSourceAsync(source, _ => throw new AssertFailedException(), new(true)));
+        Assert.AreSame(previous, session.Current);
+    }
+
+    [TestMethod]
+    public void ProtectedTreesAreExcludedEvenWhenSelectedDirectly()
+    {
+        string preserved = Path.Combine(source, "backups", "copy");
+        Example(preserved);
+        Assert.AreEqual(0, reader.Discover(source, default).Count);
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.Discover(preserved, default));
+        string otherStore = Directory.CreateDirectory(Path.Combine(source, "another", "Data")).FullName;
+        File.WriteAllText(Path.Combine(otherStore, "store.json"), "{}");
+        Example(otherStore);
+        Assert.AreEqual(0, reader.Discover(source, default).Count);
+    }
+
+    [TestMethod]
+    public void StoreReopensWithSameIdentityAndEnforcesExclusiveOwnership()
+    {
+        Guid id;
+        using (var store = PortableStore.Open(app))
+        {
+            id = store.Settings.StoreId;
+            Assert.Throws<IOException>(() => PortableStore.Open(app));
+            store.Save(store.Settings with { Theme = "dark", LastPcPickerFolder = source });
+        }
+        using var reopened = PortableStore.Open(app);
+        Assert.AreEqual(id, reopened.Settings.StoreId);
+        Assert.AreEqual("dark", reopened.Settings.Theme);
+        Assert.AreEqual(source, reopened.Settings.LastPcPickerFolder);
+        using var db = new SqliteConnection($"Data Source={Path.Combine(app,"Data","catalogue.sqlite")};Mode=ReadOnly;Pooling=False");
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT sqlite_version()";
+        Console.WriteLine("Loaded SQLite " + command.ExecuteScalar());
+        command.CommandText = "SELECT store_id FROM schema_meta";
+        Assert.AreEqual(id.ToString("D"), command.ExecuteScalar());
+    }
+
+    [TestMethod]
+    public void PartialStoreIsPreserved()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(app, "Data"));
+        var survivor = Path.Combine(data.FullName, "catalogue.sqlite");
+        File.WriteAllBytes(survivor, [17, 18, 19]);
+        Assert.ThrowsExactly<InvalidDataException>(() => PortableStore.Open(app));
+        CollectionAssert.AreEqual(new byte[]{17,18,19}, File.ReadAllBytes(survivor));
+        Assert.IsFalse(File.Exists(Path.Combine(data.FullName, "store.json")));
+    }
+
+    [TestMethod]
+    public void BoundedFallbackRetainsDamagedPreferences()
+    {
+        string data = Path.Combine(app, "Data");
+        using (var store = PortableStore.Open(app)) store.Save(store.Settings with { Theme = "dark" });
+        using (var file = File.Create(Path.Combine(data, "settings.json"))) file.SetLength(1024 * 1024 + 1);
+        using var recovered = PortableStore.Open(app);
+        Assert.IsNotNull(recovered.Notice);
+        Assert.AreEqual("system", recovered.Settings.Theme);
+        recovered.Save(recovered.Settings with { Theme = "light" });
+        Assert.AreEqual(1024 * 1024 + 1, new FileInfo(Directory.GetFiles(data, "settings.damaged-*.json").Single()).Length);
+    }
+
+    [TestMethod]
+    public void PreparedBootstrapResumesWithExactIdAndRejectsLaterMissingMarker()
+    {
+        Guid id;
+        using (var store = PortableStore.Open(app)) id = store.Settings.StoreId;
+        string data = Path.Combine(app, "Data");
+        string staged = Directory.GetDirectories(data, "initial-stage-*").Single();
+        File.Move(Path.Combine(data, "initialisation-complete.json"), Path.Combine(data, "initialising.json"));
+        File.Delete(Path.Combine(data, "store.json"));
+        File.Move(Path.Combine(data, "catalogue.sqlite"), Path.Combine(staged, "catalogue.sqlite"));
+        using (var recovered = PortableStore.Open(app)) Assert.AreEqual(id, recovered.Settings.StoreId);
+        File.Delete(Path.Combine(data, "store.json"));
+        Assert.ThrowsExactly<InvalidDataException>(() => PortableStore.Open(app));
+        Assert.IsTrue(File.Exists(Path.Combine(data, "catalogue.sqlite")));
+    }
+
+    [TestMethod]
+    public void ClosedMoveRetainsIdentityAndPreferences()
+    {
+        Guid id;
+        using (var store = PortableStore.Open(app))
+        {
+            id = store.Settings.StoreId;
+            store.Save(store.Settings with { Theme = "light", LastPcPickerFolder = source });
+        }
+        string moved = Path.Combine(root, "moved");
+        Directory.Move(app, moved);
+        using var reopened = PortableStore.Open(moved);
+        Assert.AreEqual(id, reopened.Settings.StoreId);
+        Assert.AreEqual("light", reopened.Settings.Theme);
+        Assert.AreEqual(source, reopened.Settings.LastPcPickerFolder);
+        Assert.IsNull(new SaveSession(reader).Current);
+    }
+}

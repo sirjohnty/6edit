@@ -1,0 +1,13 @@
+/artifacts/
+**/bin/
+**/obj/
+**/Data/
+.vs/
+*.user
+TestResults/
+*.binlog
+/private-fixtures/
+*.sqlite*
+*.sav
+*.pfx
+.env

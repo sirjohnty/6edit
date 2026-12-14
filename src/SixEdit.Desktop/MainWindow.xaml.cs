@@ -1,0 +1,215 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
+using SixEdit.Application;
+using SixEdit.Core;
+using Windows.Graphics;
+
+namespace SixEdit.Desktop;
+
+public sealed partial class MainWindow : Window
+{
+    public SavesViewModel Model { get; }
+    private readonly IPreferencesStore store;
+    private readonly IOperationReview operations;
+    private CancellationTokenSource? discovery;
+    private WindowBounds? normalBounds;
+    private bool ready;
+
+    public MainWindow(SavesViewModel model, IPreferencesStore store, IOperationReview operations, string? initialNotice)
+    {
+        Model = model;
+        this.store = store;
+        this.operations = operations;
+        InitializeComponent();
+        Shell.SelectedItem = SavesNav;
+        ThemeChoice.SelectedIndex = store.Settings.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
+        ApplyTheme(store.Settings.Theme);
+        RestoreBounds();
+        Notice.Text = initialNotice ?? "";
+        UpdateReview();
+        ready = true;
+        AppWindow.Changed += (_, args) =>
+        {
+            if ((args.DidPositionChange || args.DidSizeChange) && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+                normalBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, false);
+        };
+        AppWindow.Closing += (_, args) =>
+        {
+            if (discovery is not null)
+            {
+                args.Cancel = true;
+                discovery.Cancel();
+                Notice.Text = "Finishing the current operation before closing.";
+                return;
+            }
+            try
+            {
+                var b = normalBounds;
+                if (b is not null) store.Save(store.Settings with { WindowBounds = b with { Maximised = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } } });
+            }
+            catch (Exception ex) { Notice.Text = "Window preferences could not be saved. " + ex.Message; }
+        };
+    }
+
+    private void RestoreBounds()
+    {
+        var bounds = store.Settings.WindowBounds;
+        var area = bounds is null ? DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary) :
+            DisplayArea.GetFromPoint(new PointInt32(bounds.X, bounds.Y), DisplayAreaFallback.Nearest);
+        var available = area.WorkArea;
+        int w = Math.Clamp(bounds?.Width ?? 1180, Math.Min(400, available.Width), available.Width);
+        int h = Math.Clamp(bounds?.Height ?? 780, Math.Min(300, available.Height), available.Height);
+        int x = Math.Clamp(bounds?.X ?? available.X + (available.Width - w) / 2, available.X, available.X + available.Width - w);
+        int y = Math.Clamp(bounds?.Y ?? available.Y + (available.Height - h) / 2, available.Y, available.Y + available.Height - h);
+        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+        normalBounds = new(x, y, w, h, false);
+        if (bounds?.Maximised is true && AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
+    }
+
+    private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (SavesPage is null || args.SelectedItem is not NavigationViewItem item) return;
+        bool saves = Equals(item.Tag, "saves");
+        SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = saves ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ApplyTheme(string theme) => Shell.RequestedTheme = theme switch
+    {
+        "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default
+    };
+
+    private void ChooseTheme(object sender, SelectionChangedEventArgs args)
+    {
+        if (!ready || ThemeChoice.SelectedItem is not ComboBoxItem { Tag: string theme }) return;
+        ApplyTheme(theme);
+        try { store.Save(store.Settings with { Theme = theme }); }
+        catch (Exception ex) { Notice.Text = "Appearance could not be saved. " + ex.Message; }
+    }
+
+    private async void PickFolder(object sender, RoutedEventArgs args)
+    {
+        if (discovery is not null) return;
+        using var current = new CancellationTokenSource();
+        discovery = current;
+        ChangeButton.IsEnabled = false;
+        try
+        {
+            var picker = new FolderPicker(AppWindow.Id) { Title = "Choose a PC Recomp save folder" };
+            if (store.Settings.LastPcPickerFolder is { } hint && Directory.Exists(hint)) picker.SuggestedStartFolder = hint;
+            var result = await picker.PickSingleFolderAsync();
+            if (result is null) return;
+            Notice.Text = "Reading the selected folder…";
+            if (!await Model.ChangeSourceAsync(result.Path, ChooseProfile, current.Token)) { Notice.Text = ""; return; }
+            SourcePrompt.Visibility = Visibility.Collapsed;
+            Workspace.Visibility = Visibility.Visible;
+            Slots.SelectedIndex = 0;
+            Notice.Text = "";
+            try { store.Save(store.Settings with { LastPcPickerFolder = result.Path }); }
+            catch (Exception ex) { Notice.Text = "The folder hint could not be saved. " + ex.Message; }
+        }
+        catch (OperationCanceledException) { Notice.Text = "Folder reading cancelled."; }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+        finally { discovery = null; ChangeButton.IsEnabled = true; ChangeButton.Focus(FocusState.Programmatic); }
+    }
+
+    private async Task<SaveProfile?> ChooseProfile(IReadOnlyList<SaveProfile> profiles)
+    {
+        var list = new ListView { ItemsSource = profiles.Select(p => p.Folder).ToArray(), MaxHeight = 320 };
+        AutomationProperties.SetName(list, "PC save profiles");
+        var dialog = new ContentDialog { XamlRoot = Shell.XamlRoot, Title = "Choose a profile", Content = list,
+            PrimaryButtonText = "Select", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false, RequestedTheme = Shell.ActualTheme };
+        list.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = list.SelectedIndex >= 0;
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? profiles[list.SelectedIndex] : null;
+    }
+
+    private void PrepareRow(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || args.ItemContainer is not ListViewItem row || args.Item is not SaveSlot slot) return;
+        var flyout = new MenuFlyout();
+        foreach (string label in new[] { "Replace", "Edit", "Export", "Delete" })
+        {
+            var command = new MenuFlyoutItem { Text = label, IsEnabled = label == "Export" && slot.State == SlotState.Present };
+            if (command.IsEnabled) command.Click += async (_, _) => await ExportRow(slot, row);
+            flyout.Items.Add(command);
+        }
+        flyout.Opening += (_, _) => Slots.SelectedItem = slot;
+        row.ContextFlyout = flyout;
+        AutomationProperties.SetName(row, $"{slot.Label}, {slot.Mission}, {slot.DateSaved}");
+    }
+
+    private void SelectedRow(object sender, SelectionChangedEventArgs args)
+    {
+        if (Details is not null) Details.Visibility = Slots.SelectedItem is SaveSlot { State: not SlotState.Empty } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task ExportRow(SaveSlot slot, ListViewItem row)
+    {
+        if (discovery is not null) return;
+        using var task = new CancellationTokenSource();
+        discovery = task;
+        ChangeButton.IsEnabled = false;
+        try
+        {
+            var picker = new FileSavePicker(AppWindow.Id)
+            {
+                Title = "Export original story data only",
+                SuggestedFileName = $"SARC{(slot.Position == 0 ? 15 : slot.Position - 1):0000}",
+                DefaultFileExtension = ".dat"
+            };
+            picker.FileTypeChoices.Add("Original story data only", new List<string> { ".dat" });
+            if (store.Settings.LastExportFolder is { } hint && Directory.Exists(hint)) picker.SuggestedStartFolder = hint;
+            var result = await picker.PickSaveFileAsync();
+            if (result is null) return;
+            Notice.Text = "Preserving the original files and exporting story data…";
+            await Model.ExportAsync(slot, result.Path, task.Token);
+            Notice.Text = $"Exported original story data only to {result.Path}";
+            try { store.Save(store.Settings with { LastExportFolder = Path.GetDirectoryName(result.Path) }); }
+            catch (Exception ex) { Notice.Text += " The folder hint could not be saved. " + ex.Message; }
+        }
+        catch (OperationCanceledException) { Notice.Text = "Export cancelled."; }
+        catch (Exception ex) { Notice.Text = ex.Message; }
+        finally { discovery = null; ChangeButton.IsEnabled = true; UpdateReview(); row.Focus(FocusState.Programmatic); }
+    }
+
+    private void UpdateReview()
+    {
+        try { ReviewButton.Visibility = operations.PendingOperations().Count > 0 ? Visibility.Visible : Visibility.Collapsed; }
+        catch (Exception ex) { Notice.Text = "Could not read operation evidence. " + ex.Message; ReviewButton.Visibility = Visibility.Visible; }
+    }
+
+    private async void ReviewOperation(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            var pending = operations.PendingOperations().FirstOrDefault();
+            if (pending is null) return;
+            var source = Model.SelectedFolder;
+            var profile = Model.SelectedProfile;
+            var review = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Review operation",
+                Content = pending.Target + "\n\n" + pending.Summary + (source is null ? "\n\nSelect the matching source before checking the export." : ""),
+                PrimaryButtonText = "Choose exported file", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
+            if (await review.ShowAsync() != ContentDialogResult.Primary || source is null || profile is null) return;
+            var picker = new FileOpenPicker(AppWindow.Id) { Title = "Choose the matching exported file" };
+            picker.FileTypeFilter.Add(".dat");
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null)
+            {
+                Notice.Text = await Task.Run(() => operations.CheckExport(pending.Id, source, profile, file.Path));
+                UpdateReview();
+            }
+        }
+        catch (Exception ex) { Notice.Text = "Review unavailable. " + ex.Message; }
+    }
+
+    private void LayoutDetails(object sender, SizeChangedEventArgs args)
+    {
+        bool narrow = args.NewSize.Width < 820;
+        DetailWidth.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        Grid.SetColumn(Details, narrow ? 0 : 1);
+        Grid.SetRow(Details, narrow ? 1 : 0);
+    }
+}
