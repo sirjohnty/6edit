@@ -8,6 +8,7 @@
 | Native interactions | Native folder selection, keyboard row menu, Save as, cancellation, retained session and disabled commands | Passed on development desktop. Narrator, contrast themes and display scaling remain not run |
 | Selected-save panel | Frozen two-slot PC example on the same development desktop | Passed independent total playtime checks for each row. Checking balance, two character labels and relationship display matched the supplied in-game screens. Empty row cleared the panel. |
 | Selected navigation item | Saves and Settings in expanded and compact modes | Pixel checks passed in light and dark themes. The selected fill extends through the area of the former accent line. |
+| PC occupied manual-slot replacement | Recalibration from manual 03 into manual 01 in an isolated LarpCity provider | Passed on-disk readback and independent data/header comparisons, original file preservation, cancellation, changes during review and interrupted-operation reconciliation. The owner will check the native UI and in-game load/save/reload. |
 | Faults | Malformed data, locks, interrupted publication/recovery and independent writers on disposable copies | Passed exercised cases, including child-process termination between component changes. Power interruption and removable media remain not run |
 | Game compatibility | Installed LarpCity v1.3.1 with game package 1.0.2.1, known progress, load/save/reload | User's game menus confirm both example listings at 17%. Edited-save load/save/reload outcomes remain untested. |
 
