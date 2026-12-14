@@ -17,7 +17,7 @@ public interface IPreferencesStore
     void Save(Preferences value);
 }
 
-public sealed record PendingOperation(Guid Id, string Target, string Summary);
+public sealed record PendingOperation(Guid Id, string Target, string Summary, bool IsReplacement = false);
 public interface IOperationReview
 {
     IReadOnlyList<PendingOperation> PendingOperations();

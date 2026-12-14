@@ -48,6 +48,12 @@
           "SQLitePCLRaw.core": "2.1.14"
         }
       },
+      "sixedit.adapters.pc": {
+        "type": "Project",
+        "dependencies": {
+          "SixEdit.Application": "[0.1.0, )"
+        }
+      },
       "sixedit.application": {
         "type": "Project",
         "dependencies": {

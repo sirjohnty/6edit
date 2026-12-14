@@ -10,29 +10,32 @@ internal static class PcStoryBody
     private const int Limit = 16 * 1024 * 1024;
 
     public static StoryDetails Read(byte[] file, byte[] companion, CancellationToken token)
+        => TryRead(file, companion, token, out var details) ? details : new();
+
+    internal static bool TryRead(byte[] file, byte[] companion, CancellationToken token, out StoryDetails details)
     {
+        details = new();
         int Field(int offset) => BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(offset));
         if (file.Length < Header + 48 || file.Length > Limit || companion.Length != 296 ||
             !file.AsSpan(0, 4).SequenceEqual("ASAV"u8) || Field(4) != 2 || Field(8) != 1 || Field(12) != 3 ||
             Field(16) != 0x180 || Field(20) != Header || Field(360) != file.Length ||
             Field(24) <= Header || Field(24) > file.Length - 32 || Field(28) <= Header || Field(28) > Header + Limit)
-            return new();
+            return false;
         int encryptedSize = file.Length - Header - 32;
         int compressedSize = Field(24) - Header;
         int padding = encryptedSize - compressedSize;
         if (encryptedSize % 16 != 0 || padding is < 1 or > 16 ||
-            BinaryPrimitives.ReadUInt32LittleEndian(companion.AsSpan(8)) != ProviderDigest(file, token)) return new();
+            BinaryPrimitives.ReadUInt32LittleEndian(companion.AsSpan(8)) != ProviderDigest(file, token)) return false;
 
         byte[] compressed = Decrypt(file.AsSpan(Header, encryptedSize), token);
-        if (compressed.AsSpan(compressedSize).ContainsAnyExcept((byte)padding)) return new();
+        if (compressed.AsSpan(compressedSize).ContainsAnyExcept((byte)padding)) return false;
         var decoded = new byte[Field(28) - Header];
-        if (!Expand(compressed.AsSpan(0, compressedSize), decoded, token)) return new();
-        return StorySections.Read(decoded, token);
+        return Expand(compressed.AsSpan(0, compressedSize), decoded, token) && StorySections.TryRead(decoded, token, out details);
     }
 
-    private static uint ProviderDigest(byte[] bytes, CancellationToken token)
+    internal static uint ProviderDigest(ReadOnlySpan<byte> bytes, CancellationToken token, uint seed = 0)
     {
-        uint hash = 0;
+        uint hash = seed;
         for (int i = 0; i < bytes.Length; i++)
         {
             if ((i & 65535) == 0) token.ThrowIfCancellationRequested();

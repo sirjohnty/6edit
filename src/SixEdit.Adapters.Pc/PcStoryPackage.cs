@@ -1,0 +1,79 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using SixEdit.Application;
+
+namespace SixEdit.Adapters.Pc;
+
+public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, SaveSummary Summary)
+{
+    private const int HeaderSize = 368;
+    private static uint Word(byte[] data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    private static void Put(byte[] data, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+
+    public static PcStoryPackage Open(byte[] data, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (data.Length is < 416 or > 16 * 1024 * 1024 || !data.AsSpan(0, 4).SequenceEqual("ASAV"u8) ||
+            Word(data, 4) != 2 || Word(data, 8) != 1 || Word(data, 12) != 3 || Word(data, 16) != 0x180 ||
+            Word(data, 20) != HeaderSize || Word(data, 360) != data.Length || Word(data, 348) > 15)
+            throw new InvalidDataException("Choose a complete PC Recomp story save.");
+        int index = (int)Word(data, 348);
+        string name = $"SARC{index:0000}";
+        if (!data.AsSpan(296, 8).SequenceEqual(Encoding.ASCII.GetBytes(name)) ||
+            data.AsSpan(304, 32).ContainsAnyExcept((byte)0) || Word(data, 336) != (index == 15 ? 65536u : 0u) ||
+            Word(data, 352) != HeaderChecksum(data, token) ||
+            !CryptographicOperations.FixedTimeEquals(data.AsSpan(^32), StoryIntegrity.Trailer(data.AsSpan(..^32), token)))
+            throw new InvalidDataException("The story file failed its slot or integrity checks.");
+        var companion = BuildCompanion(data, token);
+        if (!PcStoryBody.TryRead(data, companion, token, out var details))
+            throw new InvalidDataException("The story payload could not be decoded.");
+        using var storyStream = new MemoryStream(data, writable: false);
+        using var headerStream = new MemoryStream(companion, writable: false);
+        var header = PcRevision.ReadStoryMetadata(storyStream, headerStream, name);
+        if (header is not { Title: not null, SavedAtUtc: not null, CompletionPercent: not null })
+            throw new InvalidDataException("The story summary is incomplete.");
+        return new(data, companion, index, new(header, details));
+    }
+
+    public PcStoryPackage ForDestination(int position, CancellationToken token)
+    {
+        if (position is < 0 or > 15) throw new ArgumentOutOfRangeException(nameof(position));
+        int target = position == 0 ? 15 : position - 1;
+        if (target == Index) return this;
+        if (target == 15 || Index == 15)
+            throw new InvalidDataException("Choose a manual save for a manual slot, or an autosave for Autosave.");
+        byte[] copy = (byte[])Data.Clone();
+        Encoding.ASCII.GetBytes($"SARC{target:0000}").CopyTo(copy, 296);
+        Put(copy, 348, (uint)target);
+        Put(copy, 352, HeaderChecksum(copy, token));
+        StoryIntegrity.Trailer(copy.AsSpan(..^32), token).CopyTo(copy.AsSpan(^32));
+        return Open(copy, token);
+
+    }
+
+    private static uint HeaderChecksum(byte[] data, CancellationToken token)
+    {
+        Span<byte> header = stackalloc byte[HeaderSize];
+        data.AsSpan(0, HeaderSize).CopyTo(header);
+        header.Slice(352, 4).Clear();
+        return PcStoryBody.ProviderDigest(header, token, 0x4bf672ed);
+    }
+
+    private static byte[] BuildCompanion(byte[] data, CancellationToken token)
+    {
+        var provider = new byte[296];
+        Put(provider, 0, 6);
+        Put(provider, 4, (uint)data.Length);
+        Put(provider, 8, PcStoryBody.ProviderDigest(data, token));
+        data.AsSpan(32, 8).CopyTo(provider.AsSpan(16));
+        data.AsSpan(340, 4).CopyTo(provider.AsSpan(24));
+        data.AsSpan(24, 8).CopyTo(provider.AsSpan(28));
+        data.AsSpan(40, 256).CopyTo(provider.AsSpan(36));
+        uint chain = 0;
+        foreach (var (offset, size) in new[] { (16, 8), (36, 256), (24, 4), (28, 4), (32, 4), (8, 4) })
+            chain = PcStoryBody.ProviderDigest(provider.AsSpan(offset, size), token, chain);
+        Put(provider, 12, chain);
+        return provider;
+    }
+}

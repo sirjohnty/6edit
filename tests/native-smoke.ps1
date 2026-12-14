@@ -123,7 +123,8 @@ try {
         Add-Type -AssemblyName System.Windows.Forms
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
         [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
-        foreach ($name in @('Replace','Edit','Delete')) {
+        if (!(Wait-Element 'Replace').Current.IsEnabled) { throw 'Replace preview unavailable for an occupied row' }
+        foreach ($name in @('Edit','Delete')) {
             if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled row command: $name" }
         }
         Invoke-Control (Wait-Element 'Export')

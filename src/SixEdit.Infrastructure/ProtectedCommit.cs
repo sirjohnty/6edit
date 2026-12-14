@@ -139,7 +139,8 @@ public sealed partial class PortableStore : IOperationReview
                     check.Outcome is not ("matches-prepared" or "matches-prior")) throw new InvalidDataException("Unrecognised reconciliation record.");
                 continue;
             }
-            messages.Add(new(record.OperationId, record.Identity, $"The last recorded phase is commit intent. Protection is retained in Data/{record.Backup}."));
+            messages.Add(new(record.OperationId, record.Identity, $"The last recorded phase is commit intent. Protection is retained in Data/{record.Backup}.",
+                File.Exists(Path.Combine(folder, "replacement.json"))));
         }
         return messages;
     }

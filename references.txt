@@ -462,3 +462,13 @@ https://github.com/Noamb15/gta6-save-to-anything/blob/main/src/params.rs
 
 R067 Save Garage 1.59.1 schema research for ASAV checksums, JSAV character identities, temperament, ledger entries and stat columns. The selected PC slots were decoded independently and compared with the user's in-game observations.
 https://github.com/NotHGM/save-garage/tree/main/engine
+
+R068 LarpCity v1.3.1 connected-storage implementation, exact installed revision. The provider selects complete numbered generations and publishes a prepared generation by directory rename.
+https://github.com/larpcity/larp/blob/01a5913403c77f5f86823079791e963f92998daf/crates/larp-hle/src/modules/xgamesave.rs
+
+R045 and R066 follow-up. Manual slot identifiers, ASAV header checksum and integrity, and the provider-v6 companion were checked against real original pairs. 6edit preserves the protected gameplay payload during manual slot reassignment.
+https://github.com/Cuebert/gta6-save-editor#format-and-compatibility-evidence
+https://github.com/Noamb15/gta6-save-to-anything/blob/main/src/params.rs
+
+R069 Microsoft Windows App SDK FileOpenPicker. The default all-files filter supports choosing the extensionless example.
+https://learn.microsoft.com/en-us/windows/apps/develop/files/using-file-folder-pickers

@@ -78,7 +78,7 @@ internal static class PcRevision
 
     private static readonly UnicodeEncoding StrictUtf16 = new(false, false, true);
 
-    private static SaveHeaderMetadata? ReadStoryMetadata(Stream data, Stream companion, string label)
+    internal static SaveHeaderMetadata? ReadStoryMetadata(Stream data, Stream companion, string label)
     {
         const int headerSize = 368;
         if (data.Length < headerSize) return null;

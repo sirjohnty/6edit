@@ -23,9 +23,12 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
     {
         var root = new DirectoryInfo(Path.GetFullPath(selectedFolder));
         if (!root.Exists) throw new DirectoryNotFoundException("The selected folder is unavailable.");
+        bool disposable = ReplacementWorkspace.Contains(appData, root.FullName);
         for (var parent = root; parent is not null; parent = parent.Parent)
         {
-            if (IsProtected(parent)) throw new InvalidDataException("Choose a source outside project files, backups and portable stores.");
+            if (parent.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                ((!disposable || ReplacementWorkspace.Contains(appData, parent.FullName)) && IsProtected(parent)))
+                throw new InvalidDataException("Choose a source outside project files, backups and portable stores.");
         }
 
         var profiles = new Dictionary<string, List<Container>>(StringComparer.OrdinalIgnoreCase);
@@ -54,7 +57,7 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
                         profiles.Add(item.Folder.FullName, containers = []);
                     }
                     var label = match.Groups[1].Value;
-                    var container = Inspect(folder, label, match.Groups[2].Value, Count, cancellation);
+                    var container = Inspect(folder, label, match.Groups[2].Value, Count, cancellation, disposable);
                     containers.Add(container);
                     continue;
                 }
@@ -94,7 +97,7 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
     private sealed record Container(string Label, SlotState State, string[] Paths, string? Fingerprint = null,
         SaveHeaderMetadata? Metadata = null);
 
-    private static Container Inspect(DirectoryInfo folder, string label, string suffix, Action count, CancellationToken token)
+    private static Container Inspect(DirectoryInfo folder, string label, string suffix, Action count, CancellationToken token, bool disposable)
     {
         var paths = new List<string>();
         try
@@ -107,7 +110,20 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
                 if (entry is DirectoryInfo && RevisionName().IsMatch(entry.Name)) paths.Add(entry.FullName);
                 else unknown = true;
             }
-            if (paths.Count > 1) return new(label, SlotState.Ambiguous, paths.ToArray());
+            if (paths.Count > 1)
+            {
+                if (!disposable || unknown) return new(label, SlotState.Ambiguous, paths.ToArray());
+                // LarpCity 1.3.1 reads the highest complete numbered generation. Only the
+                // disposable qualification profile accepts this route while game review is pending.
+                var versions = new SortedDictionary<ulong, string>();
+                foreach (var path in paths)
+                {
+                    string number = Path.GetFileName(path)[1..];
+                    if (!ulong.TryParse(number, out ulong version) || version.ToString() != number ||
+                        !versions.TryAdd(version, path)) return new(label, SlotState.Ambiguous, paths.ToArray());
+                }
+                paths = [versions.Last().Value];
+            }
             ulong hash = 14695981039346656037;
             foreach (byte b in Encoding.ASCII.GetBytes(label)) hash = unchecked((hash ^ b) * 1099511628211);
             if (unknown || !hash.ToString("x16").Equals(suffix, StringComparison.OrdinalIgnoreCase))
@@ -144,7 +160,7 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         var current = observed?.Slots.SingleOrDefault(s => s.Position == slot.Position);
         if (current?.State != SlotState.Present || current.Fingerprint != slot.Fingerprint ||
             !current.RevisionPaths.SequenceEqual(slot.RevisionPaths))
-            throw new InvalidDataException("The source changed. Choose it again before exporting.");
+            throw new InvalidDataException("The source changed. Choose the slot again.");
         return CaptureRevision(current, cancellation);
     }
 
@@ -154,6 +170,26 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         if (slot.State != SlotState.Present || slot.Fingerprint is null || slot.RevisionPaths.Count != 1) return new();
         var components = CaptureRevision(slot, cancellation).Components;
         return PcStoryBody.Read(components[0].Bytes, components[1].Bytes, cancellation);
+    }
+
+    public CapturedSlot CaptureCurrent(string profile, int position, CancellationToken token)
+    {
+        if (position is < 0 or > 15 || !ReplacementWorkspace.Contains(appData, profile))
+            throw new InvalidDataException("Select a slot in the disposable test profile.");
+        string label = $"SARC{(position == 0 ? 15 : position - 1):0000}";
+        var matches = new DirectoryInfo(profile).EnumerateDirectories(label + "~*").Take(2).ToArray();
+        if (matches.Length != 1) throw new IOException("The destination container changed.");
+        var match = ContainerName().Match(matches[0].Name);
+        if (!match.Success || match.Groups[1].Value != label) throw new IOException("Unrecognised destination container.");
+        int entries = 0;
+        void Count()
+        {
+            token.ThrowIfCancellationRequested();
+            if (++entries >= 50_000) throw new InvalidDataException("The slot exceeded its inspection limit.");
+        }
+        var container = Inspect(matches[0], label, match.Groups[2].Value, Count, token, true);
+        if (container.State != SlotState.Present) throw new IOException("The destination slot is no longer a complete save.");
+        return CaptureRevision(new(position, container.State, container.Paths, container.Fingerprint), token);
     }
 
     private static CapturedSlot CaptureRevision(SaveSlot slot, CancellationToken cancellation)

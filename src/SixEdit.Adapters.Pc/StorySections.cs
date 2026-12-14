@@ -11,27 +11,31 @@ internal static class StorySections
     private const uint PlayingTime = 0xfcf37417, BankBalance = 0xf910bc27;
 
     internal static StoryDetails Read(byte[] data, CancellationToken token)
+        => TryRead(data, token, out var details) ? details : new();
+
+    internal static bool TryRead(byte[] data, CancellationToken token, out StoryDetails result)
     {
+        result = new();
         uint Word(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
-        if (data.Length < 16 || !data.AsSpan(0, 4).SequenceEqual("JSAV"u8) || Word(4) != 3) return new();
+        if (data.Length < 16 || !data.AsSpan(0, 4).SequenceEqual("JSAV"u8) || Word(4) != 3) return false;
         uint code = Word(8), script = Word(12);
-        if (code > 1024 || script > 1024) return new();
+        if (code > 1024 || script > 1024 || code + script == 0) return false;
         int count = (int)(code + script), tableEnd = 16 + 20 * count;
-        if (tableEnd > data.Length) return new();
+        if (tableEnd > data.Length) return false;
         var sections = new Dictionary<uint, (int Offset, int Size)>();
         var ranges = new List<(int Start, int End)>();
         for (int i = 0; i < count; i++)
         {
             int entry = 16 + 20 * i;
             uint tag = Word(entry), offset = Word(entry + 12), size = Word(entry + 16);
-            if (offset < tableEnd || offset > data.Length || size > data.Length - offset) return new();
+            if (offset < tableEnd || offset > data.Length || size > data.Length - offset) return false;
             if (size > 0) ranges.Add(((int)offset, (int)(offset + size)));
             if ((i < code && tag is Characters or Statistics) || (i >= code && tag == Banking))
                 if (!sections.TryAdd(tag, ((int)offset, (int)size))) sections[tag] = default;
         }
         ranges.Sort();
         for (int i = 1; i < ranges.Count; i++)
-            if (ranges[i].Start < ranges[i - 1].End) return new();
+            if (ranges[i].Start < ranges[i - 1].End) return false;
 
         var details = new StoryDetails();
         var stats = new Dictionary<(uint Name, uint Owner), long?>();
@@ -63,12 +67,13 @@ internal static class StorySections
             catch (JsonException) { /* An unreadable section leaves only its dependent fields unavailable. */ }
         }
         long? ms = stats.GetValueOrDefault((PlayingTime, TotalOwner));
-        return details with
+        result = details with
         {
             PlaytimeMilliseconds = ms >= 0 ? ms : null,
             CheckingBalance = ledgerOwner is uint owner && stats.GetValueOrDefault((BankBalance, owner)) == ledgerBalance
                 ? ledgerBalance : null
         };
+        return true;
     }
 
     private static StoryDetails ReadCharacters(JsonElement root)

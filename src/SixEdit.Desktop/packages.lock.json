@@ -203,6 +203,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.16, 10.0.16]",
+          "SixEdit.Adapters.Pc": "[0.1.0, )",
           "SixEdit.Application": "[0.1.0, )"
         }
       }

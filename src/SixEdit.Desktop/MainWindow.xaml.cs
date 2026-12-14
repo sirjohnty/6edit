@@ -139,8 +139,9 @@ public sealed partial class MainWindow : Window
         var flyout = new MenuFlyout();
         foreach (string label in new[] { "Replace", "Edit", "Export", "Delete" })
         {
-            var command = new MenuFlyoutItem { Text = label, IsEnabled = label == "Export" && slot.State == SlotState.Present };
-            if (command.IsEnabled) command.Click += async (_, _) => await ExportRow(slot, row);
+            var command = new MenuFlyoutItem { Text = label, IsEnabled = (label is "Export" or "Replace") && slot.State == SlotState.Present };
+            if (label == "Export") command.Click += async (_, _) => await ExportRow(slot, row);
+            if (label == "Replace") command.Click += async (_, _) => await ReplaceRow(slot, row);
             flyout.Items.Add(command);
         }
         flyout.Opening += (_, _) => Slots.SelectedItem = slot;
@@ -175,9 +176,8 @@ public sealed partial class MainWindow : Window
 
     private void ShowDetails(StoryDetails details, string missing = "Not available")
     {
-        BalanceValue.Text = details.CheckingBalance is long balance ? $"${balance:N0}" : missing;
-        PlaytimeValue.Text = details.PlaytimeMilliseconds is long ms
-            ? $"{ms / 3_600_000}h {ms / 60_000 % 60:00}m {ms / 1_000 % 60:00}s" : missing;
+        BalanceValue.Text = FormatBalance(details.CheckingBalance, missing);
+        PlaytimeValue.Text = FormatPlaytime(details.PlaytimeMilliseconds, missing);
         string Profile(CriminalProfile? profile) =>
             profile is null ? missing : profile.Label ?? $"Score {profile.Score:0.##}";
         JasonValue.Text = $"Jason Duval: {Profile(details.Jason)}";
@@ -249,9 +249,15 @@ public sealed partial class MainWindow : Window
             var source = Model.SelectedFolder;
             var profile = Model.SelectedProfile;
             var review = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Review operation",
-                Content = pending.Target + "\n\n" + pending.Summary + (source is null ? "\n\nSelect the matching source before checking the export." : ""),
-                PrimaryButtonText = "Choose export folder", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
+                Content = pending.Target + "\n\n" + pending.Summary + (source is null ? "\n\nSelect the matching source before checking the operation." : ""),
+                PrimaryButtonText = pending.IsReplacement ? "Check slot" : "Choose export folder", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
             if (await review.ShowAsync() != ContentDialogResult.Primary || source is null || profile is null) return;
+            if (pending.IsReplacement)
+            {
+                Notice.Text = await Model.CheckReplacement(pending.Id);
+                UpdateReview();
+                return;
+            }
             var picker = new FolderPicker(AppWindow.Id) { Title = "Choose the folder containing the reviewed export" };
             var folder = await picker.PickSingleFolderAsync();
             if (folder is not null)
