@@ -76,3 +76,18 @@ The user supplied separate Save and Load screenshots from LarpCity 1.3.1. On 13 
 Relocated the full generated artifacts directory to ../other/artifacts. The source, tests, original project assets and Git history remain in the checkout. After the move all 5,349 manifest-listed payload files across the ten existing candidates matched their recorded lengths and hashes. Existing portable Data folders stayed beside their respective executables.
 
 Candidate 20261214T141933606Z-fcfb35b4 from 4ab5969. The locked build succeeded with zero warnings or errors (artifacts/logs/20261214T141803568Z-3c06863e). All 39 tests passed (artifacts/logs/20261214T141845667Z-b1f433dc). Synthetic cases cover rounding, the 0–100 endpoints, non-finite and out-of-range values, an unrecognised mode and missing titles. The packaged UI displayed both rows at 17% and exported the original Autosave bytes (artifacts/native-checks/b1adf7c2-49fe-4063-a370-d465ec44cded/observations.txt). All 536 payload entries and 50 recorded build inputs matched the new manifest. The build, test, publish and native smoke scripts wrote their output under the external artifacts directory.
+
+## Selected story details and sidebar fill
+
+14 December 2026. Candidate 20261214T144123318Z-ad89cf74 from 832f703. The release build had zero warnings and errors (artifacts/logs/20261214T144105364Z-840025dd). All 43 tests passed with the explicit read-only example and independent observations (artifacts/logs/20261214T144116470Z-734b00fc). Synthetic cases exercise distinct character identities, balance zero and disagreement, duplicate records, partial JSON, overlapping sections and invalid compressed streams.
+
+The first example comparison detected that the running game had advanced the Autosave by 94 seconds. For the accepted run, a separate frozen copy and an independent Python reader established the expected data for both rows. The private snapshot and digest-indexed observations are under artifacts/game-checks/selected-details-20261214T144123318Z-ad89cf74. The suite compared all sixteen source files before and after reading and export.
+
+| Frozen row | Buckme | Total playtime | Jason Duval | Lucia Caminos | Relationship |
+| --- | --- | --- | --- | --- | --- |
+| Autosave | $3,120 | 11h 01m 54s | Hardened | Hardened | Crazy in Love (3/4) |
+| 01 | $3,120 | 11h 00m 56s | Hardened | Hardened | Crazy in Love (3/4) |
+
+The user supplied a profile screenshot for each character and a HUD screenshot for the balance and relationship. The frozen PC records have Jason at -29.4 and Lucia at -25, each with zero breaking points. The relationship record contains level 2 and score 69. The playtimes come from the shared statistic, independently decoded to 39,714,055 ms and 39,656,800 ms respectively. The title and playtime have different meanings. Each displayed balance agreed with both the final checking entry and its owner's bank statistic. Playtime has no in-game screenshot comparison.
+
+The native test selected both occupied slots and an empty slot, checked each named value, and exported the exact Autosave data component. See artifacts/native-checks/346704d6-ddc1-489c-94b4-6f083706f63a/observations.txt. The independent pixel check compared the left edge to the row fill at two heights for both items, themes and pane sizes (artifacts/nav-brand-check/8bcc39d4-61c7-4138-811b-def5490a022a/observations.txt). All 537 payload files and all 55 recorded inputs matched the candidate manifest.
