@@ -15,8 +15,11 @@ public partial class App : Microsoft.UI.Xaml.Application
     {
         try
         {
-            var store = PortableStore.Open(AppContext.BaseDirectory);
-            var reader = new PcSourceReader(Path.Combine(AppContext.BaseDirectory, "Data"));
+            var location = new DirectoryInfo(AppContext.BaseDirectory);
+            string home = location.Name == "Application" && location.Parent?.Name == "Data"
+                ? location.Parent.Parent!.FullName : location.FullName;
+            var store = PortableStore.Open(home);
+            var reader = new PcSourceReader(Path.Combine(home, "Data"));
             var session = new SaveSession(reader);
             window = new MainWindow(new SavesViewModel(session, new OriginalExport(reader, store), reader, store), store, store, store.Notice);
             window.Closed += (_, _) => store.Dispose();

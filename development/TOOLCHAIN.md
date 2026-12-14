@@ -1,5 +1,7 @@
 # Build inputs
 
+The lightweight release now selects Microsoft.WindowsAppSDK.WinUI and Microsoft.WindowsAppSDK.Runtime 2.7.2, using framework-dependent .NET and Windows App SDK deployment. The small SixEdit.Launcher project uses the SDK's CreateAppHost task to locate its managed entry point under Data/Application. It then starts the WinUI application from that directory. See BUILD.md for the runtime prerequisites and release layout. This supersedes the original bundled-runtime release choice.
+
 14 December 2026. The baseline is master 1.2, SHA-256 `0edc8b81249d1a70ae59cc024b4c375fb810226271be0ff14420e4a3e06df1fa`, and clean source revision `37f222e`. The PATH inventory was SDKs 8.0.428 and 11.0.101 with runtime 10.0.16. The repository-local Microsoft win-x64 SDK archive was checked against the SHA-512 in the 10.0 release metadata before extraction. SDK 10.0.405, runtime 10.0.16 and MSBuild 18.9.25+13555f31c are selected via global.json and the explicit dotnet host.
 
 The desktop target is net10.0-windows10.0.26100.0 / win-x64. Windows SDK targeting pack 10.0.26100.57 comes from the pinned SDK. Native command-line packaging tools candidate 10.0.28000.3231, Windows App SDK Stable 2.7.2, Microsoft.Data.Sqlite 10.0.16 and MSTest 4.5.3. The lock files govern transitives. Installed Windows Kit 10.0.26100.0. Visual Studio inventories 17.14.37930.15 and 18.13.12503.80. Compilation uses the SDK MSBuild.

@@ -281,6 +281,7 @@ public class FoundationTests
     {
         string data = Path.Combine(app, "Data");
         using (var store = PortableStore.Open(app)) store.Save(store.Settings with { Theme = "dark" });
+        File.Delete(Path.Combine(app, "6edit.ini")); // Exercise migration from damaged legacy JSON settings.
         using (var file = File.Create(Path.Combine(data, "settings.json"))) file.SetLength(1024 * 1024 + 1);
         using var recovered = PortableStore.Open(app);
         Assert.IsNotNull(recovered.Notice);

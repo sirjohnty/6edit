@@ -32,7 +32,12 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
         string lockPath = Path.Combine(data, "store.lock");
         RejectLinks(lockPath);
         var ownership = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        try { return new PortableStore(data, ownership); }
+        try
+        {
+            var store = new PortableStore(data, ownership);
+            store.LoadIni();
+            return store;
+        }
         catch { ownership.Dispose(); throw; }
     }
 
@@ -74,10 +79,11 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     public void Save(Preferences value)
     {
         Validate(value);
-        if (value == Settings && !recoveredSettings) return;
+        if (value == Settings && !recoveredSettings && !recoveredIni) return;
         string current = At("settings.json");
         // Preserve a damaged current generation and the last known valid previous generation.
         string previous = recoveredSettings ? At("settings.damaged-" + Guid.NewGuid().ToString("N") + ".json") : At("settings.previous.json");
+        SaveIni(value);
         PublishJson(current, value, File.Exists(current) ? previous : null);
         Settings = value;
         recoveredSettings = false;

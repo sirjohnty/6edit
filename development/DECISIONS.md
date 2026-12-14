@@ -31,3 +31,9 @@ The first occupied-slot replacement candidate accepts a single PC ASAV file by c
 The owner will perform the game and desktop checks. The candidate can publish only under its separately supplied disposable replacement-test-data profile until the observed load/save/reload qualifies a wider target. Its ordinary source selection still supports read-only review. The candidate keeps manual and autosave classes separate.
 
 Use the documented build 1.0.2.1 criminal profile bands across -100 through +10 and the separate permanent-state override. Relationship grades are zero-based 0 through 3. This replaces the original display mapping limited to a few observed scores and one grade. Use Partners in Crime for the second English relationship tier, supported by published game menu captures. Preserve numeric fallback when the grade is unavailable.
+
+The lightweight release uses shared .NET 10 and Windows App Runtime 2.7.2. This supersedes the earlier bundled-runtime requirement following the owner's size preference. Reference the WinUI and Runtime component packages to omit unused AI, search and widgets components. Keep full compatible managed projections and SQLite.
+
+Expose 6edit.exe, 6edit.ini and Data at the root. Use the .NET SDK apphost to resolve a small managed launcher in Data/Application. The launcher starts WinUI from its application directory so native resources and DLL lookup keep their normal locations. Resolve the portable store relative to the release root.
+
+Treat 6edit.ini as the user preference entry point, migrating legacy JSON settings when it is absent. Retain prior settings and recovery records in Data. Package updates preserve the existing INI, originals, backups and operation records. Archive recognised prior program files outside the release folder, with rollback on a failed update. Routine source edits do not trigger a new distributed candidate.

@@ -1,5 +1,9 @@
 # Development checkpoint
 
+The current source produces a framework-dependent release with 6edit.exe, 6edit.ini and Data at the root. Data/Application holds the program payload. The isolated validation publish 20261214T162705761Z-9b0dc2ca measured 43,818,234 bytes (41.79 MiB), 53 files, compared with the previous 249,817,951-byte payload. It was measured from the working tree during implementation. The user-facing 6edit-1.0 folder has not been updated automatically.
+
+The shared runtime build passed with zero warnings or errors. The headless suite passed 64 tests with two opt-in fixtures skipped. Launcher delegation, migration of an old flat release, retained INI/backups and rollback after a locked launcher passed independent temporary-folder checks. Owner-run native launch with the shared Windows App Runtime and clean-machine setup remain open. The batch now performs the new layout migration when the owner runs it.
+
 14 December 2026. Local review candidate **20261214T160534554Z-89b19d33** was published from commit **73a847a6ad1240b1852970aa7b2c813416d478cd**. Launch [6edit.exe](../../other/artifacts/portable/20261214T160534554Z-89b19d33/win-x64/6edit.exe) inside the complete win-x64 folder. Generated output and historical evidence for this checkout are under the sibling other/artifacts directory.
 
 | Identity | Value |

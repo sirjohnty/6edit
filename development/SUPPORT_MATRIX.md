@@ -1,5 +1,7 @@
 # Supported scope of development candidates
 
+The current lightweight release requires shared x64 Microsoft runtimes and uses 6edit.exe, 6edit.ini and Data at the top level. The program payload is in Data/Application. Headless migration and launcher checks passed. Native startup with the shared Windows App Runtime and a clean-machine installation await owner verification.
+
 | Route | Available on local Windows x64 candidate | Evidence boundary |
 | --- | --- | --- |
 | PC Recomp explicit folder selection | Native picker and bounded CNF layout reader | Single-session source, nested profiles, four components. No automatic reads of previous game folders. |

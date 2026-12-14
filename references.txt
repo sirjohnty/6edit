@@ -450,6 +450,13 @@ R071 Build 1.0.2.1 relationship grades 0 through 3 and their distinct score fiel
 https://github.com/ACDevkit/Kerosene/blob/main/research/relationship/NOTES.md
 https://grandtheftautowiki.com/articles/gta-6-relationship-meter
 https://www.radiotimes.com/technology/gaming/gta-6-relationship-system-explained/
+
+R072 Framework-dependent release deployment. Shared Windows App Runtime prerequisites and bootstrap behaviour, component package selection, .NET runtime downloads and SDK apphost relative entry points.
+https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/deploy-unpackaged-apps
+https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/use-windows-app-sdk-in-existing-project
+https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads
+https://dotnet.microsoft.com/en-us/download/dotnet/10.0
+https://github.com/dotnet/sdk/blob/main/src/Tasks/Microsoft.NET.Build.Tasks/CreateAppHost.cs
 https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.storage.pickers.folderpicker
 
 R064 Microsoft native Visual C++ redistribution guidance, for portable payload qualification.

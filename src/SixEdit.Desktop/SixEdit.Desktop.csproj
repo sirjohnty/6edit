@@ -7,8 +7,8 @@
     <Product>6edit</Product>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <SelfContained>false</SelfContained>
     <PublishTrimmed>false</PublishTrimmed>
     <PublishSingleFile>false</PublishSingleFile>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -18,7 +18,8 @@
     <ProjectReference Include="../SixEdit.Application/SixEdit.Application.csproj" />
     <ProjectReference Include="../SixEdit.Adapters.Pc/SixEdit.Adapters.Pc.csproj" />
     <ProjectReference Include="../SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="[2.7.2]" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.7.2]" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="[2.7.2]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.3231]" PrivateAssets="all" />
     <Content Update="Assets/background.png;Assets/icon.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Notices/gta6-save-to-anything.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

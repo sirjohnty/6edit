@@ -1,0 +1,14 @@
+6edit for Windows x64 uses these shared Microsoft runtimes.
+
+.NET Runtime 10.0, x64 (current serviced version)
+https://dotnet.microsoft.com/en-us/download/dotnet/10.0
+The .NET Desktop Runtime also includes this runtime.
+
+Windows App Runtime 2.7.2, x64 (or a compatible servicing update)
+https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads
+
+Microsoft Visual C++ Redistributable v14, x64
+https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
+
+These are installed separately and shared with other applications.
+The .NET SDK is needed only to build 6edit.

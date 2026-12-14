@@ -6,12 +6,14 @@ $payload = (Resolve-Path -LiteralPath $Candidate).Path
 $exe = Join-Path $payload '6edit.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Candidate executable missing' }
 # This test owns a new process and an isolated copy, never an existing user store.
-if (Test-Path -LiteralPath (Join-Path $payload 'Data')) { throw 'Select a pristine distribution folder.' }
+if (Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) { throw 'Select a pristine distribution folder.' }
 $artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
 $run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "native-checks/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
-$process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
+$testExecutable = Join-Path $copy 'Data/Application/6edit.exe'
+if (!(Test-Path -LiteralPath $testExecutable)) { $testExecutable = Join-Path $copy '6edit.exe' }
+$process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
 $report = Join-Path $run 'observations.txt'
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
 function Assert-FooterPlacement {
@@ -178,7 +180,7 @@ try {
     if ($themeName -ne 'dark') { throw 'Selected theme was not persisted' }
     $null=$process.CloseMainWindow()
     if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
-    $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
+    $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
     $null=Wait-Element 'Source: No source selected'
     Observe 'PASS native Settings omits Backups, dark preference persisted and relaunch cleared active source'
 } catch {

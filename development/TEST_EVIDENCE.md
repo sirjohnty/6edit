@@ -113,3 +113,15 @@ A headless read of the user's original Afternoon Delight input and replaced slot
 Candidate 20261214T160534554Z-89b19d33, source 73a847a. The headless suite passed 62 tests with two opt-in private-fixture tests skipped (artifacts/logs/20261214T160442872Z-66d271f3). The regression fixture places oversized-depth derived trees beside a valid runtime data tree and in a game installation. Selecting the enclosing folder still finds the real save profile while generic unknown trees retain the traversal limit.
 
 A read-only headless check of the supplied CNF-Larp-Community runtime found one profile and two occupied slots in 46 ms. Direct saves selection found the same profile in 7 ms. All published payload and source hashes matched the manifest. The prior candidate's disposable profile was copied with matching per-file hashes.
+
+## Lightweight shared-runtime release and INI preferences
+
+The isolated working-tree publication 20261214T162705761Z-9b0dc2ca contains 53 files and 43,818,234 bytes (41.79 MiB). Its root has only 6edit.exe, 6edit.ini and Data. The earlier payload measured 249,817,951 bytes. Shared .NET and Windows App SDK binaries and the unused ML/AI components are absent. Managed SDK projection assemblies remain part of the application.
+
+Compilation passed with zero warnings and errors (artifacts/logs/20261214T162416102Z-85c9f8ff). Headless tests passed 64 cases, with two private-example cases skipped (artifacts/logs/20261214T162636769Z-b6160133). Added cases cover a fresh store beside application assets, migration of JSON preferences, manual INI edits, unknown section preservation, recovery and retention of an invalid INI, and window bounds.
+
+A separate temporary test used the published root launcher and a small headless child assembly. It confirmed apphost resolution of Data/Application/SixEdit.Launcher.dll and delegation to the application directory from a different working directory. It did not launch WinUI or the game.
+
+A deployment test substituted the validation payload for the build command and used a disposable target. A recognised earlier flat distribution was archived and replaced with the three-item root layout. Existing INI content and a backup fixture retained their bytes. Locking the top-level EXE forced failure after application-directory preparation, and rollback restored the previous application and launcher. The retained fixture evidence is under artifacts/deployment-backups/4b206ae297754ee897140fdcead7d1e1 and 46f1468551d84df5bcb03a104a35b35e.
+
+Native shared-runtime startup, first-machine dependency installation, and UI review remain owner-run. The actual 6edit-1.0 folder was not deployed during validation.

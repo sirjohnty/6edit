@@ -17,7 +17,7 @@ public sealed partial class PortableStore
                 throw new InvalidDataException("Invalid or previously completed store initialisation. Existing data has been retained.");
             return record.StoreId;
         }
-        if (Directory.EnumerateFileSystemEntries(root).Any(p => Path.GetFileName(p) != "store.lock"))
+        if (Directory.EnumerateFileSystemEntries(root).Any(p => Path.GetFileName(p) != "store.lock" && !IsApplicationDirectory(p)))
             throw new InvalidDataException("The portable store is incomplete. Its surviving files have been retained.");
         var newId = Guid.NewGuid();
         PublishJson(intent, new Initialisation(1, newId), null);
@@ -32,6 +32,7 @@ public sealed partial class PortableStore
         {
             string name = Path.GetFileName(entry);
             RejectLinks(entry);
+            if (IsApplicationDirectory(entry)) continue;
             if (name is "store.lock" or "initialising.json" or "prepared-store.json") continue;
             if (name.StartsWith("initial-stage-", StringComparison.Ordinal) && Guid.TryParseExact(name[14..], "N", out _) && Directory.Exists(entry)) continue;
             if (prepared && (name is "settings.json" or "catalogue.sqlite" || Areas.Contains(name) && Directory.Exists(entry) && !Directory.EnumerateFileSystemEntries(entry).Any())) continue;
@@ -90,6 +91,10 @@ public sealed partial class PortableStore
             if (Digest(final) != expected) throw new InvalidDataException("Existing bootstrap bytes differ from the prepared generation.");
         }
     }
+
+    private static bool IsApplicationDirectory(string path) =>
+        Path.GetFileName(path) == "Application" && Directory.Exists(path) &&
+        File.Exists(Path.Combine(path, "SixEdit.Desktop.dll"));
 
     private void RetireInitialisation()
     {
