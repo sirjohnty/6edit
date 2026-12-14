@@ -185,7 +185,7 @@ public sealed partial class MainWindow : Window
                 SuggestedFileName = $"SARC{(slot.Position == 0 ? 15 : slot.Position - 1):0000}",
                 DefaultFileExtension = ".dat"
             };
-            picker.FileTypeChoices.Add("Original story data only", new List<string> { ".dat" });
+            picker.FileTypeChoices.Add("*.dat", new List<string> { ".dat" });
             if (store.Settings.LastExportFolder is { } hint && Directory.Exists(hint)) picker.SuggestedStartFolder = hint;
             var result = await picker.PickSaveFileAsync();
             if (result is null) return;

@@ -446,3 +446,6 @@ https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.wi
 
 R064 Microsoft native Visual C++ redistribution guidance, for portable payload qualification.
 https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+
+R065 Microsoft Windows App SDK storage picker specification, consulted 14 December 2026. FileTypeChoices maps display names to allowed extensions. The exact displayed label was checked in the native dialog.
+https://github.com/microsoft/WindowsAppSDK/blob/main/specs/Storage.Pickers/Microsoft.Windows.Storage.Pickers.md

@@ -15,7 +15,7 @@ $report = Join-Path $run 'observations.txt'
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
 try {
     $null = Wait-Element 'Save list'
-    $null = Wait-Element 'Reading from: No source selected'
+    $null = Wait-Element 'Source: No source selected'
     if ((Wait-Element 'Import saves').Current.IsEnabled) { throw 'Import unexpectedly enabled' }
     if (!(Test-Path -LiteralPath (Join-Path $copy 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
     Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
@@ -26,7 +26,7 @@ try {
     Invoke-Control (Wait-Element 'PC Recomp')
     $null = Wait-Element 'Choose a PC Recomp save folder'
     Invoke-Control (Wait-Element 'Cancel')
-    $null = Wait-Element 'Reading from: No source selected'
+    $null = Wait-Element 'Source: No source selected'
     Observe 'PASS native PC folder chooser opened, console choices disabled, cancellation preserved no source'
     if ($ExampleFolder) {
         $requested = (Resolve-Path -LiteralPath $ExampleFolder).Path
@@ -39,6 +39,10 @@ try {
         $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($requested)
         Invoke-Control (Wait-Element 'Select Folder')
         $row = Wait-Element 'Autosave, Not available, Not available'
+        $expectedFile = @(Get-ChildItem -LiteralPath $requested -Depth 5 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0015~*' })
+        if ($expectedFile.Count -ne 1) { throw 'Expected one Autosave component in the example profile' }
+        $profile = $expectedFile[0].Directory.Parent.Parent.FullName
+        $null = Wait-Element "Source: PC Recomp $([char]0xB7) $profile"
         $null = Wait-Element '01, Not available, Not available'
         if ((Wait-Element 'Stats').Current.IsEnabled) { throw 'Stats unexpectedly enabled' }
         Observe 'PASS selected PC example through native folder dialog and observed Autosave and 01 with unknown metadata and disabled Stats'
@@ -50,9 +54,17 @@ try {
             if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled row command: $name" }
         }
         Invoke-Control (Wait-Element 'Export')
-        $null = Wait-Element 'Export original story data only'
+        $saveDialog = Wait-Element 'Export original story data only'
+        $null = Wait-Element 'File name:'
+        $typeBox = $saveDialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'FileTypeControlHost')))
+        $fileType = $typeBox.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()[0].Current.Name
+        if ($fileType -ne '*.dat') { throw "Expected '*.dat' in Save as type, observed '$fileType'" }
+        Observe "PASS native Source label includes the selected profile and Save as type shows '$fileType'"
         Invoke-Control (Wait-Element 'Cancel')
-        $null = Wait-Element 'Autosave, Not available, Not available'
+        $ready = [Diagnostics.Stopwatch]::StartNew()
+        while (!(Wait-Element 'Change source').Current.IsEnabled -and $ready.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
+        $row = Wait-Element 'Autosave, Not available, Not available'
         Observe 'PASS keyboard row menu, disabled write actions and native Save as cancellation'
         $row.SetFocus()
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
@@ -69,8 +81,7 @@ try {
         $fileEdit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($exportPath)
         Invoke-Control (Wait-Element 'Save')
         $null = Wait-Element "Exported original story data only to $exportPath"
-        $expectedFile = @(Get-ChildItem -LiteralPath $requested -Depth 5 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0015~*' })
-        if ($expectedFile.Count -ne 1 -or (Get-FileHash -LiteralPath $exportPath).Hash -ne (Get-FileHash -LiteralPath $expectedFile[0].FullName).Hash) {
+        if ((Get-FileHash -LiteralPath $exportPath).Hash -ne (Get-FileHash -LiteralPath $expectedFile[0].FullName).Hash) {
             throw 'Native exported bytes differ from the independently identified Autosave component'
         }
         Remove-Item -LiteralPath $exportPath
@@ -94,7 +105,7 @@ try {
     $null=$process.CloseMainWindow()
     if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
     $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
-    $null=Wait-Element 'Reading from: No source selected'
+    $null=Wait-Element 'Source: No source selected'
     Observe 'PASS native Settings, disabled Backups, dark preference persisted and relaunch cleared active source'
 } catch {
     Observe "FAIL $($_.Exception.Message)"

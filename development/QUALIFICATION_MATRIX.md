@@ -13,7 +13,7 @@ Removable media, remote shares, other Windows builds and other architectures hav
 
 ## Native user review
 
-Launch the executable linked from STATUS.md with its complete folder. The first screen should say “Reading from: No source selected”. Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied and 14 blank rows. Unknown values should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
+Launch the executable linked from STATUS.md with its complete folder. The first screen should say “Source: No source selected”. Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied and 14 blank rows. Unknown values should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
 
 For remaining accessibility checks, repeat under Narrator, a Windows contrast theme and 150%/200% scaling. Record the candidate ID, configuration, exact control or spoken text, visible keyboard focus, picker cancellation and any clipping after narrowing the window. The details should stack beneath the list at narrow widths.
 
