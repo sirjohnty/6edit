@@ -89,7 +89,7 @@ internal static class StorySections
                 var score = Field(row, "$0x177caa16");
                 long? breaks = Integer(Field(row, "$0x5a5b3473"));
                 CriminalProfile? value = score.ValueKind == JsonValueKind.Number && score.TryGetDouble(out var n) &&
-                    n is >= -100 and <= 4 && breaks is >= 0 and <= 3 ? new(n, (int)breaks.Value) : null;
+                    n is >= -100 and <= 10 && breaks is >= 0 and <= 3 ? new(n, (int)breaks.Value) : null;
                 if (!profiles.TryAdd(key, value)) profiles[key] = null;
             }
         }
@@ -97,7 +97,7 @@ internal static class StorySections
         var relationship = Integer(Field(root, "$0xab1347a3"));
         bool active = Field(root, "$0xa166f47a").ValueKind == JsonValueKind.False;
         return new(Jason: profiles.GetValueOrDefault("0x257e5bac"), Lucia: profiles.GetValueOrDefault("0x2fe5af54"),
-            RelationshipLevel: active && level is >= 0 and <= 4 ? (int)level.Value : null,
+            RelationshipLevel: active && level is >= 0 and <= 3 ? (int)level.Value : null,
             RelationshipScore: active && relationship is >= 0 and <= 100 ? (int)relationship.Value : null);
     }
 

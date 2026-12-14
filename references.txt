@@ -442,6 +442,14 @@ https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231
 
 R063 Microsoft Windows App SDK native window-owned picker guidance and explicit starting folder hints.
 https://learn.microsoft.com/en-us/windows/apps/develop/files/using-file-folder-pickers
+
+R070 Published build 1.0.2.1 criminal profile score bands, inclusive limits and permanent-state override. These lookup rules apply independently to each character's save record.
+https://github.com/ACDevkit/Kerosene/blob/5849c67da13de2ee281b96829ecca8304bda4bbd/research/temperament/NOTES.md
+
+R071 Build 1.0.2.1 relationship grades 0 through 3 and their distinct score field. The English labels are cross-checked against published menu captures and gameplay reporting.
+https://github.com/ACDevkit/Kerosene/blob/main/research/relationship/NOTES.md
+https://grandtheftautowiki.com/articles/gta-6-relationship-meter
+https://www.radiotimes.com/technology/gaming/gta-6-relationship-system-explained/
 https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.windows.storage.pickers.folderpicker
 
 R064 Microsoft native Visual C++ redistribution guidance, for portable payload qualification.

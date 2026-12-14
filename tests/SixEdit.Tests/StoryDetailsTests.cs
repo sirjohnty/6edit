@@ -72,9 +72,50 @@ public class StoryDetailsTests
         Assert.IsNull(result.Lucia);
         Assert.IsNull(result.PlaytimeMilliseconds);
         Assert.AreEqual(2, result.RelationshipLevel);
-        Assert.IsNull(new CriminalProfile(-61, 0).Label);
+        Assert.AreEqual("Violent", new CriminalProfile(-61, 0).Label);
         result = StorySections.Read(Container((CharacterTag, Profiles.Replace("false", "true"))), default);
         Assert.IsNull(result.RelationshipStatus);
+    }
+
+    [TestMethod]
+    [DataRow(10d, 0, "Professional")]
+    [DataRow(-0.15, 0, "Professional")]
+    [DataRow(-6.9, 0, "Professional")]
+    [DataRow(-10.99, 1, "Professional")]
+    [DataRow(-11d, 0, "Hardened")]
+    [DataRow(-40.99, 2, "Hardened")]
+    [DataRow(-41d, 0, "Violent")]
+    [DataRow(-70.99, 1, "Violent")]
+    [DataRow(-71d, 0, "Psycho")]
+    [DataRow(-100d, 2, "Psycho")]
+    [DataRow(10d, 3, "Irredeemable")]
+    public void CharacterLabelsFollowScoreBandsUnlessPermanent(double score, int state, string label)
+    {
+        var block = Profiles.Replace("0x177caa16\":4", "0x177caa16\":" + score.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Replace("0x5a5b3473\":0", "0x5a5b3473\":" + state);
+        var details = StorySections.Read(Container((CharacterTag, block)), default);
+        Assert.AreEqual(label, details.Jason?.Label);
+        Assert.AreEqual("Irredeemable", details.Lucia?.Label);
+    }
+
+    [TestMethod]
+    [DataRow(0, "Running on Empty (1/4)")]
+    [DataRow(1, "Partners in Crime (2/4)")]
+    [DataRow(2, "Crazy in Love (3/4)")]
+    [DataRow(3, "Hot Together (4/4)")]
+    [DataRow(4, "Score 95/100")]
+    public void SavedRelationshipGradeControlsTheDisplayedLabel(int grade, string expected)
+    {
+        var block = Profiles.Replace("650b110b\":2", "650b110b\":" + grade).Replace("ab1347a3\":70", "ab1347a3\":95");
+        Assert.AreEqual(expected, StorySections.Read(Container((CharacterTag, block)), default).RelationshipStatus);
+    }
+
+    [TestMethod]
+    public void InvalidCharacterScoreDoesNotHideTheOtherCharacter()
+    {
+        var details = StorySections.Read(Container((CharacterTag, Profiles.Replace("0x177caa16\":4", "0x177caa16\":11"))), default);
+        Assert.IsNull(details.Jason);
+        Assert.AreEqual("Irredeemable", details.Lucia?.Label);
     }
 
     [TestMethod]
