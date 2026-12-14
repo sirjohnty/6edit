@@ -1,5 +1,9 @@
 # Development checkpoint
 
+Current replacement work is source-only. Replace is enabled on empty and occupied PC slots in normally selected profiles. The former test-folder restriction has been removed. New slots receive their own hashed container and complete v1 generation. Occupied slots retain verified protection and receive a new complete generation. Stale targets and changed input files return an error before publication.
+
+The latest build passed with zero warnings or errors. All 73 headless tests passed with the authorised frozen reference and donor. This includes empty manual 02/15, empty Autosave, ordinary profile paths, same-profile input, repeated replacement, changed-target rejection and restart reconciliation. Manual inputs target manual slots and Autosave inputs target Autosave. Native and in-game verification remains owner-run. Run the existing batch to package these source changes when wanted.
+
 The current source produces a framework-dependent release with 6edit.exe, 6edit.ini and Data at the root. Data/Application holds the program payload. The isolated validation publish 20261214T162705761Z-9b0dc2ca measured 43,818,234 bytes (41.79 MiB), 53 files, compared with the previous 249,817,951-byte payload. It was measured from the working tree during implementation. The user-facing 6edit-1.0 folder has not been updated automatically.
 
 The shared runtime build passed with zero warnings or errors. The headless suite passed 64 tests with two opt-in fixtures skipped. Launcher delegation, migration of an old flat release, retained INI/backups and rollback after a locked launcher passed independent temporary-folder checks. Owner-run native launch with the shared Windows App Runtime and clean-machine setup remain open. The batch now performs the new layout migration when the owner runs it.

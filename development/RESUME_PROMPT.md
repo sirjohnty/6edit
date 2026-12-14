@@ -2,6 +2,8 @@
 
 The user prefers source edits without a new build for every change. Build on request. BUILD_6EDIT.bat builds the shared-runtime release into C:\Users\mjohn\Desktop\GTA6\6edit-1.0 with 6edit.exe, 6edit.ini and Data at the root. BUILD.md describes dependencies, INI migration, and archival of older flat program files. No shared runtimes were installed during development validation.
 
+The current source enables Replace on empty and occupied PC slots through ordinary source selection. The previous test-folder-only destination restriction has been removed at the owner's request. Tests use independent disposable copies. Empty slots publish a complete new container, occupied slots publish a protected new generation, and stale reviews are rejected. The headless suite passed all 73 tests with the authorised frozen fixtures. Native and in-game checks remain owner-run.
+
 Open the existing 6edit-source Git repository. Read STATUS.md, TEST_EVIDENCE.md, TOOLCHAIN.md, BUILD.md, SUPPORT_MATRIX.md, QUALIFICATION_MATRIX.md, PERFORMANCE_BASELINE.md and DECISIONS.md here. Inspect git status and the latest candidate manifest before rebuilding. Use parent master 1.2 and approved Chapters 01–15 for product authority. Preserve local user changes.
 
 Run the locked scripts through Windows PowerShell. If the account disables scripts, use a new process with -NoProfile -ExecutionPolicy RemoteSigned -File and the path to the script. Keep all build outputs in artifacts. Inspect the referenced TRX and native observations before repeating tests. Use tests/native-smoke.ps1 only on a pristine candidate, with an interactive Windows desktop and permission to open the test window. The script launches an isolated copy.

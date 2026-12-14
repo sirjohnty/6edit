@@ -125,3 +125,15 @@ A separate temporary test used the published root launcher and a small headless 
 A deployment test substituted the validation payload for the build command and used a disposable target. A recognised earlier flat distribution was archived and replaced with the three-item root layout. Existing INI content and a backup fixture retained their bytes. Locking the top-level EXE forced failure after application-directory preparation, and rollback restored the previous application and launcher. The retained fixture evidence is under artifacts/deployment-backups/4b206ae297754ee897140fdcead7d1e1 and 46f1468551d84df5bcb03a104a35b35e.
 
 Native shared-runtime startup, first-machine dependency installation, and UI review remain owner-run. The actual 6edit-1.0 folder was not deployed during validation.
+
+## Replacement through normal selection, including empty slots
+
+The source enables Replace for complete and empty PC slots. The build passed with zero warnings and errors (artifacts/logs/20261214T164352399Z-55fa7ba7). All 73 tests passed, with no skips (artifacts/logs/20261214T164402032Z-c77de550). These tests used the frozen two-slot reference and extensionless Recalibration input, copied into independent temporary profiles.
+
+Empty manual 02 and 15 acquired the expected destination name, index, blob count and four length-prefixed manifest strings. The protected gameplay payload matched the donor byte for byte, all prior profile files retained their hashes, and the empty-state backup recorded absence for all five scope entries. After simulated loss of the completion record and reopening the app store, explicit reconciliation recognised the installed state. Filling an empty Autosave reproduced its autosave input exactly. Incomplete containers stayed unavailable.
+
+Further cases covered a stale empty-slot review after another write, repeated replacement of the latest generation, source input taken read-only from a different slot in the same profile, changed donor data, cancellation and preservation of previous generations. Discovery now follows the provider's highest-complete-generation rule, retaining incomplete newer generations.
+
+Preparation uses a unique excluded directory beside the destination profile so publication can rename on the destination volume. It publishes an entire container for an absent slot and one generation for an occupied slot. The global protected-effect path rechecks the reviewed state, preserves originals or absence, records intent, and verifies readback. Failed preparation records its staging path for diagnosis. Successful publication removes only empty preparation directories.
+
+The first run found a test passing a row from a separately rediscovered profile object. That fixture was corrected to use the same selected profile as its row. The accepted run above passed. No game or native UI automation was performed and no new portable candidate was published.

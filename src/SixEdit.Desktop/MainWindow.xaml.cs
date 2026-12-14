@@ -139,7 +139,9 @@ public sealed partial class MainWindow : Window
         var flyout = new MenuFlyout();
         foreach (string label in new[] { "Replace", "Edit", "Export", "Delete" })
         {
-            var command = new MenuFlyoutItem { Text = label, IsEnabled = (label is "Export" or "Replace") && slot.State == SlotState.Present };
+            var command = new MenuFlyoutItem { Text = label, IsEnabled =
+                label == "Replace" && (slot.State is SlotState.Present or SlotState.Empty) ||
+                label == "Export" && slot.State == SlotState.Present };
             if (label == "Export") command.Click += async (_, _) => await ExportRow(slot, row);
             if (label == "Replace") command.Click += async (_, _) => await ReplaceRow(slot, row);
             flyout.Items.Add(command);

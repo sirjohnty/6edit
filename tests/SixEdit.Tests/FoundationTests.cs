@@ -83,7 +83,7 @@ public class FoundationTests
     }
 
     [TestMethod]
-    public void DuplicateRevisionAndMissingCompanionAreOccupied()
+    public void HighestCommittedRevisionIsSelectedAndMissingCompanionStaysOccupied()
     {
         Example(source, true);
         Example(source, true, "v999");
@@ -95,8 +95,8 @@ public class FoundationTests
             "\u0006\0\0\0Player\u0006\0\0\0Player\u000e\0\0\0Save Game Data\u0010\0\0\0Save Game Header"));
         File.Delete(Path.Combine(manual, "1"));
         var slots = reader.Discover(source, default).Single().Slots;
-        Assert.AreEqual(SlotState.Ambiguous, slots[0].State);
-        Assert.AreEqual(2, slots[0].RevisionPaths.Count);
+        Assert.AreEqual(SlotState.Present, slots[0].State);
+        StringAssert.EndsWith(slots[0].RevisionPaths.Single(), "v999");
         Assert.AreEqual(SlotState.MissingComponent, slots[1].State);
     }
 
@@ -109,6 +109,18 @@ public class FoundationTests
         var row = reader.Discover(source, default).Single().Slots[1];
         Assert.AreEqual(SlotState.Unsupported, row.State);
         Assert.AreEqual("Not available", row.DateSaved);
+    }
+
+    [TestMethod]
+    public void AnIncompleteNewerGenerationDoesNotHideTheLastCompleteSave()
+    {
+        string original = Example(source);
+        string incomplete = Path.Combine(Directory.GetParent(original)!.FullName, "v999");
+        Directory.CreateDirectory(incomplete);
+        var row = reader.Discover(source, default).Single().Slots[1];
+        Assert.AreEqual(SlotState.Present, row.State);
+        Assert.AreEqual(original, row.RevisionPaths.Single());
+        Assert.IsTrue(Directory.Exists(incomplete));
     }
 
     [TestMethod]

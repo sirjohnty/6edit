@@ -3,8 +3,8 @@ using SixEdit.Core;
 namespace SixEdit.Application;
 
 public sealed record SaveSummary(SaveHeaderMetadata Header, StoryDetails Details);
-public sealed record ReplacementReview(SaveSummary Current, SaveSummary Incoming, string Profile, int Position,
-    string Revision, string InputPath, string InputHash, IReadOnlyList<ExpectedComponent> Reviewed);
+public sealed record ReplacementReview(SaveSummary? Current, SaveSummary Incoming, string Profile, int Position,
+    string? Revision, string InputPath, string InputHash, IReadOnlyList<ExpectedComponent> Reviewed);
 
 public static class ReplacementWorkspace
 {

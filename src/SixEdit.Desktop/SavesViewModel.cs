@@ -26,11 +26,13 @@ public sealed class SavesViewModel(SaveSession session, OriginalExport export, I
     public async Task<string?> CommitReplacement(ReplacementReview review, CancellationToken token)
     {
         string folder = session.SelectedFolder ?? throw new InvalidOperationException("Select a source first.");
-        if (session.Current?.Folder != review.Profile) throw new InvalidOperationException("The selected profile changed.");
+        if (!string.Equals(session.Current?.Folder, review.Profile, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The selected profile changed.");
         await Task.Run(() => replacement.Commit(review, token), token);
         try
         {
-            if (await ChangeSourceAsync(folder, profiles => Task.FromResult(profiles.SingleOrDefault(p => p.Folder == review.Profile)), default))
+            if (await ChangeSourceAsync(folder, profiles => Task.FromResult(profiles.SingleOrDefault(p =>
+                p.Folder.Equals(review.Profile, StringComparison.OrdinalIgnoreCase))), default))
                 return null;
             return "Select the profile again to refresh the list.";
         }

@@ -10,62 +10,85 @@ namespace SixEdit.Infrastructure;
 public sealed partial class PortableStore : ISlotReplacement
 {
     private sealed record ReplacementContext(int SchemaVersion, Guid StoreId, Guid OperationId, string Profile,
-        int Position, string InputHash, string PriorRevision, string NextRevision);
+        int Position, string InputHash, string? PriorRevision, string NextRevision, string? StagingFolder = null);
 
     public bool CanReplace(SaveProfile? profile, SaveSlot slot) => profile is not null &&
-        ReplacementWorkspace.Contains(root, profile.Folder) && slot.State == SlotState.Present;
+        profile.Slots.Contains(slot) && slot.State is SlotState.Present or SlotState.Empty;
 
     public ReplacementReview Review(SaveProfile profile, SaveSlot slot, string input, CancellationToken token)
     {
-        if (!profile.Slots.Contains(slot) || slot.State != SlotState.Present)
-            throw new InvalidDataException("Choose an occupied destination slot.");
-        var capture = new PcSourceReader(root).Capture(profile, slot, token);
-        var current = PcStoryPackage.Open(capture.Components[0].Bytes, token);
-        if (!current.Companion.AsSpan().SequenceEqual(capture.Components[1].Bytes) ||
-            current.Index != (slot.Position == 0 ? 15 : slot.Position - 1))
-            throw new InvalidDataException("The destination's story and provider header do not match.");
+        if (!CanReplace(profile, slot)) throw new InvalidDataException("Choose a complete save or an empty slot.");
+        string folder = CheckReplacementProfile(profile.Folder);
+        var capture = new PcSourceReader(root).CaptureCurrent(folder, slot.Position, token);
+        if ((capture is null) != (slot.State == SlotState.Empty) ||
+            capture is not null && (capture.Fingerprint != slot.Fingerprint ||
+                !slot.RevisionPaths.SequenceEqual([Path.Combine(folder, capture.Container, capture.Revision)], StringComparer.OrdinalIgnoreCase)))
+            throw new IOException("The destination changed. Select the slot again.");
+        SaveSummary? current = null;
+        if (capture is not null)
+        {
+            var package = PcStoryPackage.Open(capture.Components[0].Bytes, token);
+            if (!package.Companion.AsSpan().SequenceEqual(capture.Components[1].Bytes) ||
+                package.Index != (slot.Position == 0 ? 15 : slot.Position - 1))
+                throw new InvalidDataException("The destination's story and provider header do not match.");
+            current = package.Summary;
+        }
         string path = Path.GetFullPath(input);
-        using var stream = OpenReplacementFile(path, profile.Folder);
+        using var stream = OpenReplacementFile(path);
         byte[] original = ReadReplacementFile(stream);
         var incoming = PcStoryPackage.Open(original, token).ForDestination(slot.Position, token);
-        return new(current.Summary, incoming.Summary, LongName(profile.Folder), slot.Position,
-            capture.Revision, path, Convert.ToHexString(SHA256.HashData(original)), Describe(Scope(capture)));
+        return new(current, incoming.Summary, folder, slot.Position,
+            capture?.Revision, path, Convert.ToHexString(SHA256.HashData(original)), Describe(Scope(capture)));
     }
 
     public void Commit(ReplacementReview review, CancellationToken token)
     {
-        if (!ReplacementWorkspace.Contains(root, review.Profile))
-            throw new InvalidOperationException("Select this candidate's disposable replacement-test-data profile to try Replace.");
-        RejectLinks(review.Profile);
-        if (!ReplacementWorkspace.Contains(root, LongName(review.Profile)))
-            throw new IOException("The selected test profile moved.");
-        using var input = OpenReplacementFile(review.InputPath, review.Profile);
+        string profile = CheckReplacementProfile(review.Profile);
+        if (!profile.Equals(review.Profile, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The selected profile moved.");
+        using var input = OpenReplacementFile(review.InputPath);
         byte[] original = ReadReplacementFile(input);
         if (Convert.ToHexString(SHA256.HashData(original)) != review.InputHash)
             throw new IOException("The new save changed after comparison. Choose it again.");
         var package = PcStoryPackage.Open(original, token).ForDestination(review.Position, token);
         token.ThrowIfCancellationRequested();
-        var target = new RevisionTarget(this, review.Profile, review.Position);
+        var target = new RevisionTarget(this, profile, review.Position);
         var capture = target.Capture();
-        if (capture.Revision != review.Revision || !Describe(Scope(capture)).SequenceEqual(review.Reviewed))
-            throw new IOException("The destination changed after comparison. Choose the slot again.");
-        if (capture.Components[0].Bytes.AsSpan().SequenceEqual(package.Data))
+        if (capture?.Revision != review.Revision || !Describe(Scope(capture)).SequenceEqual(review.Reviewed))
+            throw new IOException("The destination changed after comparison. Select the slot again.");
+        if (capture is not null && capture.Components[0].Bytes.AsSpan().SequenceEqual(package.Data))
             throw new InvalidOperationException("This slot already contains the selected save.");
-        if (!ulong.TryParse(capture.Revision.AsSpan(1), out ulong prior) || prior == ulong.MaxValue ||
-            capture.Revision != $"v{prior}") throw new InvalidDataException("Unrecognised destination revision.");
-        string next = $"v{prior + 1}";
-        var idOperation = Guid.NewGuid();
-        var operation = At(Path.Combine("operations", idOperation.ToString("N")));
-        var staged = At(Path.Combine("staging", idOperation.ToString("N"), next));
+
+        ulong highest = 0;
+        if (capture is not null)
+        {
+            foreach (var entry in new DirectoryInfo(Path.Combine(profile, capture.Container)).EnumerateFileSystemInfos())
+            {
+                if (!ulong.TryParse(entry.Name.AsSpan(1), out ulong version) || entry.Name != $"v{version}")
+                    throw new IOException("The destination revision layout changed.");
+                highest = Math.Max(highest, version);
+            }
+        }
+        if (highest == ulong.MaxValue) throw new InvalidDataException("The destination revision counter is full.");
+        string next = $"v{highest + 1}";
+        var operationId = Guid.NewGuid();
+        string operation = At(Path.Combine("operations", operationId.ToString("N")));
+        // Preparation must be on the destination volume so publishing the complete
+        // container/generation can use a single no-overwrite directory rename.
+        string staging = Path.Combine(Path.GetDirectoryName(profile)!, ".6edit-staging-" + operationId.ToString("N"));
+        string stagedContainer = Path.Combine(staging, PcSourceReader.FolderName(review.Position));
+        string staged = Path.Combine(stagedContainer, next);
         RejectLinks(operation);
         RejectLinks(staged);
+        if (Directory.Exists(staging) || File.Exists(staging)) throw new IOException("The preparation folder is occupied.");
         Directory.CreateDirectory(operation);
-        Directory.CreateDirectory(staged);
         WriteVerified(Path.Combine(operation, "original.asav"), original, review.InputHash);
-        PublishJson(Path.Combine(operation, "replacement.json"), new ReplacementContext(1, id, idOperation,
-            review.Profile, review.Position, review.InputHash, capture.Revision, next), null);
+        PublishJson(Path.Combine(operation, "replacement.json"), new ReplacementContext(1, id, operationId,
+            profile, review.Position, review.InputHash, capture?.Revision, next, staging), null);
+        Directory.CreateDirectory(staged);
         var components = new List<TargetComponent>();
-        foreach (var component in capture.Components)
+        var containerComponents = capture?.Components ?? package.ContainerComponents();
+        foreach (var component in containerComponents)
         {
             token.ThrowIfCancellationRequested();
             var bytes = component.Name switch { "0" => package.Data, "1" => package.Companion, _ => component.Bytes };
@@ -75,25 +98,40 @@ public sealed partial class PortableStore : ISlotReplacement
         components.Add(new("revision", Encoding.ASCII.GetBytes(next)));
         var expected = Describe(components);
         target.Prepare(staged, next, review.Reviewed, expected);
-        CommitProtected(idOperation, target, review.Reviewed, expected, token);
+        CommitProtected(operationId, target, review.Reviewed, expected, token);
+        // Remove only empty preparation directories after verified publication.
+        try
+        {
+            if (Directory.Exists(stagedContainer)) Directory.Delete(stagedContainer);
+            Directory.Delete(staging);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     public string Check(Guid operation, SaveProfile profile)
     {
         var context = ReadJson<ReplacementContext>(At(Path.Combine("operations", operation.ToString("N"), "replacement.json")));
         if (context.SchemaVersion != 1 || context.StoreId != id || context.OperationId != operation ||
-            !ReplacementWorkspace.Contains(root, profile.Folder) ||
-            !LongName(profile.Folder).Equals(context.Profile, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Select the disposable profile recorded for this replacement.");
+            !CheckReplacementProfile(profile.Folder).Equals(context.Profile, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Select the profile recorded for this replacement.");
         return Reconcile(operation, new RevisionTarget(this, context.Profile, context.Position));
     }
 
-    private static FileStream OpenReplacementFile(string path, string profile)
+    private static string CheckReplacementProfile(string profile)
+    {
+        RejectLinks(profile);
+        string final = LongName(profile);
+        var drive = new DriveInfo(Path.GetPathRoot(final)!);
+        if (drive.DriveType != DriveType.Fixed || drive.DriveFormat != "NTFS")
+            throw new InvalidDataException("Save replacement requires a local fixed NTFS drive.");
+        return final;
+    }
+
+    private static FileStream OpenReplacementFile(string path)
     {
         RejectLinks(path);
         string final = LongName(path);
-        if (final.StartsWith(LongName(profile) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Choose an incoming file outside the destination profile.");
         return new FileStream(final, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 
@@ -105,8 +143,12 @@ public sealed partial class PortableStore : ISlotReplacement
         return bytes;
     }
 
-    private static TargetComponent[] Scope(CapturedSlot capture) => capture.Components
-        .Select(c => new TargetComponent(c.Name, c.Bytes)).Append(new("revision", Encoding.ASCII.GetBytes(capture.Revision))).ToArray();
+    private static TargetComponent[] Scope(CapturedSlot? capture)
+    {
+        var parts = ComponentNames.Select(name => new TargetComponent(name,
+            capture?.Components.Single(c => c.Name == name).Bytes));
+        return parts.Append(new("revision", capture is null ? null : Encoding.ASCII.GetBytes(capture.Revision))).ToArray();
+    }
 
     private sealed class RevisionTarget(PortableStore store, string profile, int position) : IProtectedTarget
     {
@@ -115,7 +157,7 @@ public sealed partial class PortableStore : ISlotReplacement
         private IReadOnlyList<ExpectedComponent>? reviewed, expected;
         public string Identity => Path.Combine(profile, $"SARC{(position == 0 ? 15 : position - 1):0000}");
 
-        internal CapturedSlot Capture() => reader.CaptureCurrent(profile, position, default);
+        internal CapturedSlot? Capture() => reader.CaptureCurrent(profile, position, default);
 
         public IReadOnlyList<TargetComponent> ReadScope() => Scope(Capture());
 
@@ -130,22 +172,20 @@ public sealed partial class PortableStore : ISlotReplacement
         public void ApplyPrepared()
         {
             if (staged is null || next is null || reviewed is null || expected is null) throw new InvalidOperationException();
-            var snapshot = Capture();
-            string container = Path.Combine(profile, snapshot.Container);
-            if (!ReplacementWorkspace.Contains(store.root, container)) throw new IOException("Unexpected replacement target.");
-            // Pin the path against ancestor renames before resolving it again. Publish a whole,
-            // complete generation with a no-overwrite rename. The previous generation stays intact.
+            string container = Path.Combine(profile, PcSourceReader.FolderName(position));
+            bool occupied = reviewed.Single(c => c.Key == "revision").Sha256 is not null;
             var pins = new List<SafeFileHandle>();
             try
             {
-                for (var folder = new DirectoryInfo(container); folder is not null; folder = folder.Parent)
+                string anchor = occupied ? container : profile;
+                for (var folder = new DirectoryInfo(anchor); folder is not null; folder = folder.Parent)
                 {
                     var handle = CreateFile(folder.FullName, 0, FileShare.ReadWrite, IntPtr.Zero, FileMode.Open, 0x02000000, IntPtr.Zero);
                     pins.Add(handle);
-                    if (handle.IsInvalid) throw new IOException("The slot directory could not be held for publication.");
+                    if (handle.IsInvalid) throw new IOException("The destination directory could not be held for publication.");
                 }
                 RejectLinks(container);
-                if (!LongName(container).Equals(container, StringComparison.OrdinalIgnoreCase) ||
+                if (!LongName(anchor).Equals(anchor, StringComparison.OrdinalIgnoreCase) ||
                     !Describe(ReadScope()).SequenceEqual(reviewed)) throw new IOException("The reviewed destination changed.");
                 RejectLinks(staged);
                 var files = new DirectoryInfo(staged).EnumerateFileSystemInfos().Take(5).ToArray();
@@ -153,7 +193,8 @@ public sealed partial class PortableStore : ISlotReplacement
                     !ComponentNames.Contains(f.Name) || ((FileInfo)f).Length > 16 * 1024 * 1024 ||
                     Digest(f.FullName) != expected.Single(x => x.Key == f.Name).Sha256))
                     throw new IOException("The prepared revision changed before publication.");
-                Directory.Move(staged, Path.Combine(container, next));
+                if (occupied) Directory.Move(staged, Path.Combine(container, next));
+                else Directory.Move(Path.GetDirectoryName(staged)!, container);
             }
             finally { foreach (var pin in pins) pin.Dispose(); }
         }

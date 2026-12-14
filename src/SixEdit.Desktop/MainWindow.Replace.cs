@@ -14,10 +14,15 @@ public sealed partial class MainWindow
     private static string FormatPlaytime(long? time, string missing = "Not available") =>
         time is long ms ? $"{ms / 3_600_000}h {ms / 60_000 % 60:00}m {ms / 1_000 % 60:00}s" : missing;
 
-    private static StackPanel ComparisonCard(string heading, SaveSummary summary)
+    private static StackPanel ComparisonCard(string heading, SaveSummary? summary)
     {
         var panel = new StackPanel { Spacing = 4 };
         panel.Children.Add(new TextBlock { Text = heading, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (summary is null)
+        {
+            panel.Children.Add(new TextBlock { Text = "Empty slot" });
+            return panel;
+        }
         var fields = new[] { ("Mission name", summary.Header.Title ?? "Not available"),
             ("Completion percentage", summary.Header.CompletionPercent is float p ? $"{p:0.##}%" : "Not available"),
             ("Buckme Balance", FormatBalance(summary.Details.CheckingBalance)), ("Playtime", FormatPlaytime(summary.Details.PlaytimeMilliseconds)) };
@@ -62,7 +67,6 @@ public sealed partial class MainWindow
             bool available = Model.CanCommitReplacement(slot);
             var content = new StackPanel { Spacing = 12 };
             content.Children.Add(cards);
-            if (!available) content.Children.Add(new TextBlock { Text = "To test replacement, choose the replacement-test-data saves folder supplied with this build.", TextWrapping = TextWrapping.Wrap });
             var dialog = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme,
                 Title = slot.Position == 0 ? "Replace Autosave" : $"Replace slot {slot.Label}",
                 Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
@@ -72,11 +76,12 @@ public sealed partial class MainWindow
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             }
             task.Token.ThrowIfCancellationRequested();
-            Notice.Text = "Backing up the current slot and applying the replacement…";
+            Notice.Text = review.Current is null ? "Adding the save…" : "Backing up the current slot and applying the replacement…";
             string? refreshNotice = await Model.CommitReplacement(review, task.Token);
             Slots.SelectedIndex = slot.Position;
             DateWidth.Width = MeasureColumn(Model.Rows.Select(r => r.DateSaved).Append("Date saved"));
-            Notice.Text = $"{slot.Label} replaced with {review.Incoming.Header.Title}. Previous save backed up." +
+            Notice.Text = $"{slot.Label} now contains {review.Incoming.Header.Title}." +
+                (review.Current is null ? "" : " Previous save backed up.") +
                 (refreshNotice is null ? "" : " " + refreshNotice);
         }
         catch (OperationCanceledException) { Notice.Text = "Replacement cancelled."; }

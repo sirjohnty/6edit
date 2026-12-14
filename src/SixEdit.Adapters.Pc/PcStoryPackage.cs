@@ -52,6 +52,22 @@ public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, Sa
 
     }
 
+    public IReadOnlyList<OriginalComponent> ContainerComponents()
+    {
+        using var manifest = new MemoryStream();
+        using (var writer = new BinaryWriter(manifest, Encoding.UTF8, leaveOpen: true))
+        {
+            foreach (string name in new[] { $"SARC{Index:0000}", $"SARC{Index:0000}", "Save Game Data", "Save Game Header" })
+            {
+                var bytes = Encoding.UTF8.GetBytes(name);
+                writer.Write(bytes.Length);
+                writer.Write(bytes);
+            }
+        }
+        return new[] { ("0", Data), ("1", Companion), ("blobs", new byte[] { 2, 0, 0, 0 }), ("manifest", manifest.ToArray()) }
+            .Select(p => new OriginalComponent(p.Item1, p.Item2, Convert.ToHexString(SHA256.HashData(p.Item2)))).ToArray();
+    }
+
     private static uint HeaderChecksum(byte[] data, CancellationToken token)
     {
         Span<byte> header = stackalloc byte[HeaderSize];

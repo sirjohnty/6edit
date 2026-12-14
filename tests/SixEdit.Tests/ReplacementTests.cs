@@ -44,7 +44,7 @@ public class ReplacementTests
         {
             string app = Directory.CreateDirectory(Path.Combine(temp.FullName, "portable")).FullName;
             string appData = Path.Combine(app, "Data");
-            string target = ReplacementWorkspace.Saves(appData);
+            string target = Path.Combine(temp.FullName, "profile", "saves");
             var sourceFiles = Directory.GetFiles(source, "*", new EnumerationOptions { RecurseSubdirectories = true,
                 MaxRecursionDepth = 6, AttributesToSkip = FileAttributes.ReparsePoint });
             Assert.AreEqual(16, sourceFiles.Length);
@@ -64,12 +64,10 @@ public class ReplacementTests
             var profile = reader.Discover(target, default).Single();
             var slot = profile.Slots[1];
             var review = store.Review(profile, slot, donor, default);
-            Assert.AreEqual("Building a Life", review.Current.Header.Title);
+            Assert.AreEqual("Building a Life", review.Current!.Header.Title);
             Assert.AreEqual("Recalibration", review.Incoming.Header.Title);
             Assert.AreEqual(20.79f, review.Incoming.Header.CompletionPercent!.Value, .005f);
             Assert.IsTrue(store.CanReplace(profile, slot));
-            Assert.IsFalse(store.CanReplace(profile with { Folder = source }, slot));
-            Assert.ThrowsExactly<InvalidOperationException>(() => store.Commit(review with { Profile = source }, default));
             Assert.AreEqual(0, Directory.GetDirectories(Path.Combine(appData, "backups")).Length);
 
             var broken = (byte[])original.Clone();
