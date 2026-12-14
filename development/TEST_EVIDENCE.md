@@ -34,3 +34,9 @@ Separate clean offline machine, Narrator, contrast accessibility and multiple di
 ## Source and export label revision
 
 Candidate 20261214T132546005Z-852a2d02 from fbf2b41. The locked Release build passed with zero warnings and errors (artifacts/logs/20261214T132249932Z-edbbc8f5). All 25 tests passed (artifacts/logs/20261214T132303365Z-33111e8b). Native UI Automation observed the selected profile beside the Source label, the no-source label on relaunch and exactly `*.dat` in the Save as type dropdown. An actual export matched the original Autosave component. See artifacts/native-checks/d3d1a28f-15f0-4636-ba7d-42bded60fd1e/observations.txt. All 535 payload and 48 build-input hashes matched the candidate manifest.
+
+## Static sidebar selection
+
+Candidate 20261214T133538415Z-9606c88d from 2abc058. The Release build passed with zero warnings or errors (artifacts/logs/20261214T133152770Z-ae0551fc). All 25 tests passed (artifacts/logs/20261214T133347711Z-acbb705c).
+
+A visual check sampled the accent at the left edge of the sidebar. The previous candidate exhibited intermediate positions in 128 of 195 samples on one selection change. In the new portable build, four alternating mouse clicks produced 781 samples over four 650 ms intervals. Every sample matched one of the two stationary positions and every click ended at the selected item. Local observations are in artifacts/sidebar-check/e5a810f8-901c-4d5c-a87a-3829a34da434/observations.txt. The native smoke check also passed (artifacts/native-checks/ad83cec8-b8a2-40fc-8240-1ff39a6e52c4/observations.txt). All 535 payload and 48 build-input hashes matched the manifest.
