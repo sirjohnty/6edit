@@ -1,7 +1,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$artifacts = Join-Path $root 'artifacts'
+$artifacts = & (Join-Path $PSScriptRoot 'get-artifacts-path.ps1')
 $env:DOTNET_CLI_HOME = Join-Path $artifacts 'tools/cli'
 $env:NUGET_PACKAGES = Join-Path $artifacts 'tools/packages'
 $env:NUGET_HTTP_CACHE_PATH = Join-Path $artifacts 'tools/http-cache'

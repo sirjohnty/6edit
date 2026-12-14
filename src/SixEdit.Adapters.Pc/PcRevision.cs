@@ -99,7 +99,14 @@ internal static class PcRevision
         DateTimeOffset? savedAt = seconds > 0 && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds() &&
             seconds == BinaryPrimitives.ReadInt64LittleEndian(provider[16..])
             ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
-        return new(title, savedAt);
+        float? completion = null;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(story[8..]) == 1 &&
+            BinaryPrimitives.ReadUInt32LittleEndian(story[12..]) == 3)
+        {
+            float percent = BinaryPrimitives.ReadSingleLittleEndian(story[344..]);
+            if (percent is >= 0 and <= 100) completion = percent;
+        }
+        return new(title, savedAt, completion);
     }
 
     private static string? ReadTitle(ReadOnlySpan<byte> field)

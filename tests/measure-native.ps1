@@ -8,7 +8,8 @@ Add-Type -AssemblyName System.Windows.Forms
 $selected = (Resolve-Path -LiteralPath $ExampleFolder).Path
 $payload = (Resolve-Path -LiteralPath $Candidate).Path
 if (Test-Path -LiteralPath (Join-Path $payload Data)) { throw 'Performance tests require a pristine candidate' }
-$run = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "../artifacts/performance/$([Guid]::NewGuid())")).FullName
+$artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
+$run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "performance/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
 $fixture = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("SixEdit-full-" + [Guid]::NewGuid().ToString('N')))).FullName

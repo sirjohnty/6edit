@@ -1,5 +1,7 @@
 # Local Windows x64 build
 
+In this checkout, `artifacts/` in development records refers to the sibling directory `../other/artifacts/`. The untracked `.artifacts-root` file contains that path. PowerShell and MSBuild resolve it relative to the checkout. This keeps the SDK, dependency cache, build output, portable candidates and test copies together outside the source. A checkout without the setting uses its own `artifacts/` directory.
+
 Run the scripts in Windows PowerShell from any working directory, passing the absolute path to the script when outside the checkout. Supply SDK 10.0.405 on PATH or extract Microsoft's verified win-x64 SDK ZIP into artifacts/tools/dotnet. Read the SHA-512 from Microsoft's 10.0 release metadata. First restore needs nuget.org access. The offline package cache lives in artifacts/tools/packages.
 
 ```powershell

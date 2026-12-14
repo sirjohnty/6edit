@@ -7,7 +7,8 @@ $exe = Join-Path $payload '6edit.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Candidate executable missing' }
 # This test owns a new process and an isolated copy, never an existing user store.
 if (Test-Path -LiteralPath (Join-Path $payload 'Data')) { throw 'Select a pristine distribution folder.' }
-$run = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "../artifacts/native-checks/$([Guid]::NewGuid())")).FullName
+$artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
+$run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "native-checks/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
 $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru
@@ -25,11 +26,19 @@ function Assert-ExampleHeader($row, $file, [string]$slotLabel) {
     $header = [IO.File]::ReadAllBytes((Join-Path $file.DirectoryName '1'))
     $title = [Text.Encoding]::Unicode.GetString($header,36,256).Split([char]0)[0]
     $saved = [DateTimeOffset]::FromUnixTimeSeconds([BitConverter]::ToInt64($header,16)).ToLocalTime()
-    $prefix = "$slotLabel, $title, "
+    $stream = $file.OpenRead()
+    try {
+        $stream.Position = 344
+        $raw = New-Object byte[] 4
+        if ($stream.Read($raw,0,4) -ne 4) { throw 'Incomplete example story header' }
+        $percent = [Math]::Round([BitConverter]::ToSingle($raw,0), [MidpointRounding]::AwayFromZero)
+    } finally { $stream.Dispose() }
+    $prefix = "$slotLabel, $title ($percent%), "
     $name = $row.Current.Name
     if (!$title -or !$name.StartsWith($prefix)) { throw 'Unexpected story title in native row' }
     $date = [DateTime]::Parse($name.Substring($prefix.Length), [Globalization.CultureInfo]::CurrentCulture)
     if ($date.ToString('yyyy-MM-dd HH:mm') -ne $saved.ToString('yyyy-MM-dd HH:mm')) { throw 'Unexpected saved date in native row' }
+    Observe "PASS $slotLabel displays $percent% and the recorded save minute"
 }
 try {
     $null = Wait-Element 'Source: No source selected'

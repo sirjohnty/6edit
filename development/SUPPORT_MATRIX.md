@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | PC Recomp explicit folder selection | Native picker and bounded CNF layout reader | Single-session source, nested profiles, four components. No automatic reads of previous game folders. |
 | PC structural story rows | Autosave corresponds to SARC0015, manual 01–15 to SARC0000–0014 for this observed layout | Two-slot example and synthetic controls. Directory association has no game-build validation. |
-| Save metadata | Recorded story title and saved date on the observed ASAV v2 / provider-header v6 layout, with per-field agreement | Verified on the two example slots and synthetic controls. The title is the stored display string. Completion, Buckme Balance, playtime, Criminal Profile and Relationship Status need further evidence. |
+| Save metadata | Recorded title and date from matching story/provider fields. Whole-number completion from a recognised ASAV v2 kind-1 mode-3 story header. | The Save and Load screenshots agree with the supplied manual and Autosave rows at 17%. Other progress levels on this installation await further game observations. Buckme Balance, playtime, Criminal Profile and Relationship Status remain unavailable. |
 | Original-data export | Targeted Save as, unchanged component 0 only | Complete four-component input retained in adjacent Data. Output is a .dat data component without game packaging. |
 | Import, Replace, Delete | Disabled | Current revision authority, complete affected scope and output integrity rules need exact-build game evidence. |
 | Edit, Stats, Backups management | Disabled | Scope awaits product decisions. |

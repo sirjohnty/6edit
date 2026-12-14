@@ -2,7 +2,7 @@ namespace SixEdit.Core;
 
 public enum SlotState { Empty, Present, MissingComponent, Ambiguous, Unreadable, Unsupported }
 
-public sealed record SaveHeaderMetadata(string? Title, DateTimeOffset? SavedAtUtc);
+public sealed record SaveHeaderMetadata(string? Title, DateTimeOffset? SavedAtUtc, float? CompletionPercent = null);
 
 public sealed record SaveSlot(int Position, SlotState State, IReadOnlyList<string> RevisionPaths,
     string? Fingerprint = null, SaveHeaderMetadata? Header = null)
@@ -11,6 +11,8 @@ public sealed record SaveSlot(int Position, SlotState State, IReadOnlyList<strin
     public string Mission => State switch
     {
         SlotState.Empty => "Empty slot",
+        SlotState.Present when Header is { Title: { } title, CompletionPercent: { } percent } =>
+            $"{title} ({MathF.Round(percent, MidpointRounding.AwayFromZero)}%)",
         SlotState.Present => Header?.Title ?? "Not available",
         SlotState.MissingComponent => "Incomplete save",
         SlotState.Ambiguous => "Ambiguous revisions",

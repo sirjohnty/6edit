@@ -112,23 +112,33 @@ public class FoundationTests
     }
 
     [TestMethod]
-    [DataRow("matching", true, true)]
-    [DataRow("different title", false, true)]
-    [DataRow("different date", true, false)]
-    [DataRow("invalid date", true, false)]
-    [DataRow("invalid unicode", false, true)]
-    [DataRow("unterminated title", false, true)]
-    [DataRow("wrong internal slot", false, false)]
-    [DataRow("unknown header", false, false)]
-    public void StoryRowsUseOnlyCorroboratedHeaderFields(string variant, bool hasTitle, bool hasDate)
+    [DataRow("matching", true, true, 16.83f, " (17%)")]
+    [DataRow("matching", true, true, 70.29f, " (70%)")]
+    [DataRow("different title", false, true, 0f, "")]
+    [DataRow("different date", true, false, 0f, " (0%)")]
+    [DataRow("invalid date", true, false, 100f, " (100%)")]
+    [DataRow("invalid unicode", false, true, 17f, "")]
+    [DataRow("unterminated title", false, true, 17f, "")]
+    [DataRow("wrong internal slot", false, false, 17f, "")]
+    [DataRow("unknown header", false, false, 17f, "")]
+    [DataRow("unknown mode", true, true, 17f, "")]
+    [DataRow("matching", true, true, float.NaN, "")]
+    [DataRow("matching", true, true, float.PositiveInfinity, "")]
+    [DataRow("matching", true, true, -1f, "")]
+    [DataRow("matching", true, true, 101f, "")]
+    public void StoryRowsUseOnlyRecognisedHeaderFields(string variant, bool hasTitle, bool hasDate,
+        float percent, string suffix)
     {
         const string title = "Café 海 🌙";
         var revision = Example(source);
         byte[] data = new byte[416], header = new byte[296];
         "ASAV"u8.CopyTo(data);
         data[4] = 2;
+        data[8] = 1;
+        data[12] = 3;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20), 368);
         "SARC0000"u8.CopyTo(data.AsSpan(296));
+        BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(344), percent);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(360), data.Length);
         header[0] = 6;
         BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4), data.Length);
@@ -145,6 +155,7 @@ public class FoundationTests
             case "unterminated title": data.AsSpan(40, 256).Fill(42); header.AsSpan(36, 256).Fill(42); break;
             case "wrong internal slot": data[303] = (byte)'5'; break;
             case "unknown header": data[20] = 0; break;
+            case "unknown mode": data[12] = 4; break;
         }
         File.WriteAllBytes(Path.Combine(revision, "0"), data);
         File.WriteAllBytes(Path.Combine(revision, "1"), header);
@@ -152,7 +163,7 @@ public class FoundationTests
         var profile = reader.Discover(source, default).Single();
         var row = profile.Slots[1];
         Assert.AreEqual(SlotState.Present, row.State);
-        Assert.AreEqual(hasTitle ? title : "Not available", row.Mission);
+        Assert.AreEqual(hasTitle ? title + suffix : "Not available", row.Mission);
         var expected = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         Assert.AreEqual(hasDate ? expected : (DateTimeOffset?)null, row.Header?.SavedAtUtc);
         Assert.AreEqual(hasDate ? expected.ToLocalTime().ToString("g") : "Not available", row.DateSaved);

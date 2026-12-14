@@ -5,7 +5,8 @@ Add-Type -AssemblyName UIAutomationTypes
 . (Join-Path $PSScriptRoot 'ui-automation.ps1')
 $payload = (Resolve-Path -LiteralPath $Candidate).Path
 if (Test-Path -LiteralPath (Join-Path $payload 'Data')) {throw 'Use a pristine payload.'}
-$run = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "../artifacts/performance/$([Guid]::NewGuid())")).FullName
+$artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
+$run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "performance/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
 $process = Start-Process -FilePath (Join-Path $copy '6edit.exe') -WorkingDirectory $run -PassThru

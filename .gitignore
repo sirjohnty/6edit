@@ -1,4 +1,5 @@
 /artifacts/
+/.artifacts-root
 **/bin/
 **/obj/
 **/Data/

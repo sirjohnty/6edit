@@ -19,3 +19,7 @@ The selected sidebar row uses a purple fill in dark mode and lavender in light m
 Saves stays at the top of the navigation pane. Settings uses the native footer in both pane states and opens the same settings page.
 
 For a recognised story header, show its recorded title verbatim in the Mission column and its embedded UTC timestamp in the user's local date and time format. Check the internal slot name and compare each field with the provider copy. A missing, malformed or conflicting field stays unavailable. Completion and gameplay stats require separate evidence.
+
+Append a whole-number completion percentage to an available story title when the recognised ASAV layout supplies a finite value from 0 through 100. The supplied menus show 17% for a recorded 16.83. 6edit rounds to the nearest integer, rounding exact half points upward as a display convention. The game screenshots establish the 17% case.
+
+This checkout stores its generated artifacts and dedicated toolchain under the sibling other/artifacts directory. The checkout-local path setting supports the scripts and direct MSBuild evaluation.
