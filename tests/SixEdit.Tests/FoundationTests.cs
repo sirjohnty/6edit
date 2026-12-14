@@ -193,6 +193,29 @@ public class FoundationTests
     }
 
     [TestMethod]
+    public void RuntimeSelectionFindsSavesWithoutTraversingGeneratedCacheOrGameFiles()
+    {
+        var runtime = Path.Combine(source, "runtime");
+        Directory.CreateDirectory(Path.Combine(runtime, "bin"));
+        File.WriteAllBytes(Path.Combine(runtime, "bin", "larp.exe"), []);
+        var saves = Path.Combine(runtime, "data", "7952987A", "saves");
+        Example(saves);
+        var cache = Path.Combine(runtime, "cache");
+        var game = Path.Combine(source, "game");
+        Directory.CreateDirectory(game);
+        File.WriteAllBytes(Path.Combine(game, "game_scarlett_master.exe"), []);
+        for (int depth = 0; depth < 25; depth++)
+        {
+            cache = Path.Combine(cache, "derived");
+            game = Path.Combine(game, "assets");
+        }
+        Directory.CreateDirectory(cache);
+        Directory.CreateDirectory(game);
+        Assert.AreEqual(SlotState.Present, reader.Discover(runtime, default).Single().Slots[1].State);
+        Assert.AreEqual(SlotState.Present, reader.Discover(source, default).Single().Slots[1].State);
+    }
+
+    [TestMethod]
     public async Task CancelledChangeRetainsPreviouslySelectedProfile()
     {
         Example(source);

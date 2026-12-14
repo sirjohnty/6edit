@@ -44,10 +44,17 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         while (pending.TryPop(out var item))
         {
             cancellation.ThrowIfCancellationRequested();
+            // A runtime's cache can contain hundreds of thousands of generated files.
+            // Its connected storage lives under data. Keep generic folder discovery for
+            // user-selected saves trees and unfamiliar layouts.
+            bool runtime = File.Exists(Path.Combine(item.Folder.FullName, "bin", "larp.exe"));
+            if (!runtime && File.Exists(Path.Combine(item.Folder.FullName, "game_scarlett_master.exe")))
+                continue;
             foreach (var entry in item.Folder.EnumerateFileSystemInfos())
             {
                 Count();
                 if (entry is not DirectoryInfo folder) continue;
+                if (runtime && !folder.Name.Equals("data", StringComparison.OrdinalIgnoreCase)) continue;
                 var match = ContainerName().Match(folder.Name);
                 if (match.Success)
                 {
