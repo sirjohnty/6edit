@@ -40,3 +40,11 @@ Candidate 20261214T132546005Z-852a2d02 from fbf2b41. The locked Release build pa
 Candidate 20261214T133538415Z-9606c88d from 2abc058. The Release build passed with zero warnings or errors (artifacts/logs/20261214T133152770Z-ae0551fc). All 25 tests passed (artifacts/logs/20261214T133347711Z-acbb705c).
 
 A visual check sampled the accent at the left edge of the sidebar. The previous candidate exhibited intermediate positions in 128 of 195 samples on one selection change. In the new portable build, four alternating mouse clicks produced 781 samples over four 650 ms intervals. Every sample matched one of the two stationary positions and every click ended at the selected item. Local observations are in artifacts/sidebar-check/e5a810f8-901c-4d5c-a87a-3829a34da434/observations.txt. The native smoke check also passed (artifacts/native-checks/ad83cec8-b8a2-40fc-8240-1ff39a6e52c4/observations.txt). All 535 payload and 48 build-input hashes matched the manifest.
+
+## Saves toolbar and navigation toggle
+
+Candidate 20261214T134712075Z-ef352bfa from 17e6a9d. The Release build passed with zero warnings or errors (artifacts/logs/20261214T134616214Z-141a7171). All 25 tests passed (artifacts/logs/20261214T134644040Z-09148434). Independent hashing matched every one of the 535 published files and 48 build inputs to the manifest.
+
+Native UI Automation found the Saves heading and disabled Backups button immediately to the right of Change source on the same row. Settings contained Appearance and omitted Backups. The pane button toggled both ways. Source selection, exact file type, export byte comparison, cancellation and theme persistence also passed (artifacts/native-checks/c102d740-1b43-4cc2-8d9c-9bd2fc275d83/observations.txt).
+
+Two mouse clicks closed and reopened the sidebar. Across 600 pixel samples during pointer entry, press, release and exit, all three horizontal lines retained their resting lengths and positions. The accessible action changed from Close Navigation to Open Navigation and back (artifacts/toggle-check/4ff67f7c-86e5-457f-9d24-a901d8be648d/observations.txt).
