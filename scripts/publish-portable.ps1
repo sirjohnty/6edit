@@ -17,7 +17,7 @@ function Get-Inputs {
 }
 $before = @(Get-Inputs)
 Invoke-Dotnet publish @('publish', $desktop, '-c', $Configuration, '--no-restore', '--self-contained', 'true', '-r', 'win-x64', '-o', $staging, "-bl:$logDir/publish.binlog")
-foreach ($required in @('6edit.exe','SixEdit.Desktop.deps.json','coreclr.dll','Microsoft.UI.Xaml.dll','e_sqlite3.dll','Assets/background.png','MainWindow.xbf','App.xbf','resources.pri')) {
+foreach ($required in @('6edit.exe','SixEdit.Desktop.deps.json','coreclr.dll','Microsoft.UI.Xaml.dll','e_sqlite3.dll','Assets/background.png','Assets/icon.ico','MainWindow.xbf','App.xbf','resources.pri')) {
     if (!(Test-Path -LiteralPath (Join-Path $staging $required) -PathType Leaf)) { throw "Missing portable component $required" }
 }
 if (Test-Path -LiteralPath (Join-Path $staging 'Data')) { throw 'Unexpected user store in payload' }

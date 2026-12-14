@@ -61,11 +61,29 @@
                                     Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}"
                                     IsTabStop="False" Control.IsTemplateFocusTarget="True">
                                     <primitives:NavigationViewItemPresenter.Resources>
-                                        <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
+                                        <ResourceDictionary>
+                                            <ResourceDictionary.ThemeDictionaries>
+                                                <ResourceDictionary x:Key="Default">
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#705483"/>
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#795C8D"/>
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#654B77"/>
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="Light">
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#C39ED5"/>
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#B990CD"/>
+                                                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#B086C5"/>
+                                                </ResourceDictionary>
+                                                <ResourceDictionary x:Key="HighContrast">
+                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelected" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
+                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelectedPointerOver" ResourceKey="SystemControlHighlightListLowRevealBackgroundBrush"/>
+                                                    <StaticResource x:Key="NavigationViewItemBackgroundSelectedPressed" ResourceKey="SystemControlHighlightListMediumRevealBackgroundBrush"/>
+                                                </ResourceDictionary>
+                                            </ResourceDictionary.ThemeDictionaries>
+                                            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
+                                        </ResourceDictionary>
                                     </primitives:NavigationViewItemPresenter.Resources>
                                 </primitives:NavigationViewItemPresenter>
-                                <Rectangle Width="{ThemeResource NavigationViewSelectionIndicatorWidth}"
-                                    Height="{ThemeResource NavigationViewSelectionIndicatorHeight}"
+                                <Rectangle Width="4" Height="24"
                                     RadiusX="{ThemeResource NavigationViewSelectionIndicatorRadius}"
                                     RadiusY="{ThemeResource NavigationViewSelectionIndicatorRadius}"
                                     Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"

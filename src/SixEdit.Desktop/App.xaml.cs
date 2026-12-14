@@ -29,6 +29,7 @@ public partial class App : Microsoft.UI.Xaml.Application
                 Margin = new Thickness(30), TextWrapping = TextWrapping.Wrap
             }};
         }
+        window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         window.Activate();
     }
 }

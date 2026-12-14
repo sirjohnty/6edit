@@ -12,6 +12,7 @@
     <PublishTrimmed>false</PublishTrimmed>
     <PublishSingleFile>false</PublishSingleFile>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SixEdit.Application/SixEdit.Application.csproj" />
@@ -19,7 +20,7 @@
     <ProjectReference Include="../SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="[2.7.2]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.28000.3231]" PrivateAssets="all" />
-    <Content Update="Assets/background.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets/background.png;Assets/icon.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="UseProductHost" BeforeTargets="ComputeRunArguments">
     <PropertyGroup><RunCommand>$(TargetDir)6edit.exe</RunCommand></PropertyGroup>
