@@ -1,13 +1,13 @@
 # Development checkpoint
 
-14 December 2026. Started from clean main at 37f222e. Local review candidate **20261214T130116414Z-c315e54a** was published from commit **846f842e43e344f6106f035a00e99518c81ce37e**. Launch [6edit.exe](../artifacts/portable/20261214T130116414Z-c315e54a/win-x64/6edit.exe) inside the complete win-x64 folder.
+14 December 2026. Started from clean main at 37f222e. Local review candidate **20261214T132546005Z-852a2d02** was published from commit **fbf2b41bd685d604ef00959092a43d4a9d7e7539**. Launch [6edit.exe](../artifacts/portable/20261214T132546005Z-852a2d02/win-x64/6edit.exe) inside the complete win-x64 folder.
 
 | Identity | Value |
 | --- | --- |
 | Payload | 535 files, 249,726,274 bytes, no pre-existing Data |
-| SHA-256 of manifest.json beside the payload | e9c30bd478899774469c776a63f55191d3547673e3b29dffc752d7f34c8b218d |
-| SHA-256 of 6edit.exe | e6fb872ae9f7ad71f80b0632c8b2e27e8aa569b5fa70d18020d10d0920c9ea58 |
-| Independent readback | All 535 published files and all 47 recorded build inputs matched the manifest |
+| SHA-256 of manifest.json beside the payload | 6102af731e9357f7237cbd9d00d7f82c8ddce919f512fb404b8526847f5a3634 |
+| SHA-256 of 6edit.exe | f44e86b265ed0007c7f8502abec160e993385842f8742dfe19fb59641b3773aa |
+| Independent readback | All 535 published files and all 48 recorded build inputs matched the manifest |
 
 M0 produced the locked self-contained build. The M1 native shell, fresh PC selection, nested discovery and M2 four-component preservation/data-only export have passed the recorded host checks. M3 has a protected commit path used by export, verified previous-state protection, intent/readback and narrow conditional review. The disposable multi-component adapter was exercised with interrupted effects, failure during recovery and process termination. Real game operations remain unqualified. M5 host checks have begun. No public release or console route is qualified.
 

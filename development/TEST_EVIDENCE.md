@@ -30,3 +30,7 @@ Source 846f842, candidate 20261214T130116414Z-c315e54a. The solution built in Re
 During development the operation fault fixture initially failed to count reads when its optional callback was unset. The test suite caught the missing injection. Correcting the fixture produced the observed recovery failure. Earlier UI Automation failures exposed a disabled-button timing race in the driver and an incorrect native edit-control identifier. The final native checks used the actual Windows edit control and verified the resulting files.
 
 Separate clean offline machine, Narrator, contrast accessibility and multiple display scales are pending. Host discovery found no Windows Sandbox executable or Hyper-V Get-VM command. Game load/save/reload has no observation from this candidate.
+
+## Source and export label revision
+
+Candidate 20261214T132546005Z-852a2d02 from fbf2b41. The locked Release build passed with zero warnings and errors (artifacts/logs/20261214T132249932Z-edbbc8f5). All 25 tests passed (artifacts/logs/20261214T132303365Z-33111e8b). Native UI Automation observed the selected profile beside the Source label, the no-source label on relaunch and exactly `*.dat` in the Save as type dropdown. An actual export matched the original Autosave component. See artifacts/native-checks/d3d1a28f-15f0-4636-ba7d-42bded60fd1e/observations.txt. All 535 payload and 48 build-input hashes matched the candidate manifest.
