@@ -15,6 +15,8 @@ Removable media, remote shares, other Windows builds and other architectures hav
 
 Launch the executable linked from STATUS.md with its complete folder. The page heading should read “Saves”, with a floppy-disk icon for the sidebar item and “Source: No source selected” below the heading. Hover over and click the three-line button to close and reopen the sidebar. Its lines should stay still. Backups should be disabled beside Change source.
 
+The title bar and taskbar should both display the project icon. Switch between Saves and Settings in expanded and compact navigation. The purple or lavender fill and the larger stationary accent should identify the selected item in each view.
+
 Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied and 14 blank rows. Unknown values should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
 
 For remaining accessibility checks, repeat under Narrator, a Windows contrast theme and 150%/200% scaling. Record the candidate ID, configuration, exact control or spoken text, visible keyboard focus, picker cancellation and any clipping after narrowing the window. The details should stack beneath the list at narrow widths.

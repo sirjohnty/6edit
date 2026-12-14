@@ -48,3 +48,11 @@ Candidate 20261214T134712075Z-ef352bfa from 17e6a9d. The Release build passed wi
 Native UI Automation found the Saves heading and disabled Backups button immediately to the right of Change source on the same row. Settings contained Appearance and omitted Backups. The pane button toggled both ways. Source selection, exact file type, export byte comparison, cancellation and theme persistence also passed (artifacts/native-checks/c102d740-1b43-4cc2-8d9c-9bd2fc275d83/observations.txt).
 
 Two mouse clicks closed and reopened the sidebar. Across 600 pixel samples during pointer entry, press, release and exit, all three horizontal lines retained their resting lengths and positions. The accessible action changed from Close Navigation to Open Navigation and back (artifacts/toggle-check/4ff67f7c-86e5-457f-9d24-a901d8be648d/observations.txt).
+
+## Sidebar contrast and Windows icons
+
+Candidate 20261214T135624580Z-f1f87a7b from 1217fe0. The locked Release build passed with zero warnings or errors (artifacts/logs/20261214T135416138Z-8ce9d78e). All 25 tests passed (artifacts/logs/20261214T135440399Z-72024cc7). All 536 published files and 49 build inputs matched the manifest on independent readback.
+
+A pixel check on the packaged app found the light selection fill #C39ED5 and dark fill #705483 on the active row when selecting Saves and Settings, in both expanded and compact navigation. The small and large shell icons extracted from 6edit.exe and the running window's small and large icons each rendered identically to the supplied ICO at the tested 16- or 32-pixel size. Packaging preserved the original ICO bytes. See artifacts/nav-brand-check/0ff1a2b6-a972-4a8f-8a6f-83a469371f80/observations.txt.
+
+The native smoke check passed source selection, cancellation, the disabled command paths, byte-verified export and theme persistence (artifacts/native-checks/affa004f-11da-4239-b911-6ae59b384265/observations.txt).
