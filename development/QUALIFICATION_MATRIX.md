@@ -7,7 +7,7 @@
 | Move/update | Closed portable store moved on local NTFS, exact store identity and preferences retained, v1 catalogue protected and migrated | Passed isolated tests. Separate clean-machine update remains not run |
 | Native interactions | Native folder selection, keyboard row menu, Save as, cancellation, retained session and disabled commands | Passed on development desktop. Narrator, contrast themes and display scaling remain not run |
 | Faults | Malformed data, locks, interrupted publication/recovery and independent writers on disposable copies | Passed exercised cases, including child-process termination between component changes. Power interruption and removable media remain not run |
-| Game compatibility | Exact runtime and game build with known progress, load/save/reload | Blocked pending build identity and observed outcomes |
+| Game compatibility | Installed LarpCity v1.3.1 with game package 1.0.2.1, known progress, load/save/reload | Installed identities verified. Known in-game progress and operation outcomes pending. |
 
 Removable media, remote shares, other Windows builds and other architectures have no support claim.
 
@@ -15,12 +15,12 @@ Removable media, remote shares, other Windows builds and other architectures hav
 
 Launch the executable linked from STATUS.md with its complete folder. The page heading should read “Saves”, with a floppy-disk icon for the sidebar item and “Source: No source selected” below the heading. Hover over and click the three-line button to close and reopen the sidebar. Its lines should stay still. Backups should be disabled beside Change source.
 
-The title bar and taskbar should both display the project icon. Switch between Saves and Settings in expanded and compact navigation. The purple or lavender fill and the larger stationary accent should identify the selected item in each view.
+The title bar and taskbar should both display the project icon. Switch between Saves at the top and Settings at the bottom in expanded and compact navigation. The purple or lavender fill and the larger stationary accent should identify the selected item in each view.
 
-Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied and 14 blank rows. Unknown values should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
+Choose Change source, PC Recomp and the supplied example saves folder. Expect Autosave and 01 occupied, each with its stored title and local save date, and 14 blank rows. Unknown details should read “Not available”. Use Shift+F10 on 01 and Export to a new .dat outside the source and project. The result should describe original story data only. Import, Replace, Edit, Delete and Stats should be unavailable. Choose Settings, change Appearance, close and relaunch. The theme should persist and the source should be unset.
 
 For remaining accessibility checks, repeat under Narrator, a Windows contrast theme and 150%/200% scaling. Record the candidate ID, configuration, exact control or spoken text, visible keyboard focus, picker cancellation and any clipping after narrowing the window. The details should stack beneath the list at narrow widths.
 
 ## Game qualification evidence still needed
 
-Record the exact CNF recomp and game build identifiers and a known in-game slot with independently observed progress. Use a separate disposable game data root, with its complete companion/shared storage, to establish which revision is current and whether each operation preserves unrelated progress. Record baseline load, affected operation, resulting load, in-game save and reload. The supplied example authorises read-only observation. It supplies no destination-game write or load observations.
+The installed runtime and game identifiers are in TEST_EVIDENCE.md. Compare the in-game Load Game listing with the example's header titles and timestamps and record its displayed completion. Use a separate disposable game data root, with its complete companion/shared storage, to establish which revision is current and whether each operation preserves unrelated progress. Record baseline load, affected operation, resulting load, in-game save and reload. The supplied example authorises read-only observation.

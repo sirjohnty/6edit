@@ -35,3 +35,12 @@ Candidate 20261214T130116414Z-c315e54a, manifest e9c30bd478899774469c776a63f5519
 | Full synthetic | 403.5 / 417 | 262.5 / 286 | 211,574,784 / 212,197,376 |
 
 The separate tests/measure-interaction.ps1 run measured 10 Change source invocations to a visible, enabled PC Recomp menu item and 10 native Cancel invocations to a visible, enabled Change source button. UI Automation polled at 5 ms. The final candidate's menu feedback measured 17.54 ms median and 54.67 ms p95/maximum. Picker cancellation measured 113.30 ms median and 140.04 ms p95/maximum. These exercised interactions met the 100 ms and 1 s targets. Raw observations are in artifacts/performance/0ed81520-41aa-4b9c-af45-1a62e34053df/interaction.json. Cancellation latency during large captures and other hardware configurations remains unmeasured.
+
+## Story header reader
+
+Candidate 20261214T140623356Z-c94b5c50 completed ten fresh-process trials per workload. The readiness check located the Autosave row by its stable automation ID, allowing its title and date to vary. All 16 source-file digests matched the private baseline after the run. Raw samples are in artifacts/performance/77d52052-1b1b-4ca6-a784-3d165b271e79/samples.json.
+
+| Workload | Prompt median / p95=max ms | Discovery median / p95=max ms | Peak median / p95=max bytes |
+| --- | --- | --- | --- |
+| Two occupied with header metadata | 427 / 1,213 | 252 / 264 | 211,226,624 / 212,881,408 |
+| Full synthetic with unavailable metadata | 421 / 537 | 266.5 / 285 | 212,021,248 / 212,553,728 |
