@@ -12,9 +12,6 @@ I initially planned this tool as a simple save-game manager to make the process 
 - Future plans to include a basic mod manager
 
 ## Disclaimers
-
-For source review, download verification and testing guidance, see [How to check 6edit before using it](SAFETY.md).
-
 - Always back up your saves and be careful especially when modifying saves for xbox
 - AI tools were used to assist in the development process (user interface excluded)
 - The program is a work in progress so there may be bugs
