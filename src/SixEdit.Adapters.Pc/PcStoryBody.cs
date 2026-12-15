@@ -33,6 +33,46 @@ internal static class PcStoryBody
         return Expand(compressed.AsSpan(0, compressedSize), decoded, token) && StorySections.TryRead(decoded, token, out details);
     }
 
+    internal static byte[] Decode(byte[] file, CancellationToken token)
+    {
+        int compressedSize = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(24)) - Header;
+        int size = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(28)) - Header;
+        var plain = Decrypt(file.AsSpan(Header, file.Length - Header - 32), token);
+        var result = new byte[size];
+        if (!Expand(plain.AsSpan(0, compressedSize), result, token)) throw new InvalidDataException("Invalid story compression.");
+        return result;
+    }
+
+    internal static byte[] Encode(byte[] original, byte[] decoded, CancellationToken token)
+    {
+        // A literal-only raw LZ4 block preserves the exact decoded bytes.
+        using var block = new MemoryStream();
+        block.WriteByte((byte)(Math.Min(15, decoded.Length) << 4));
+        if (decoded.Length >= 15)
+        {
+            int remaining = decoded.Length - 15;
+            while (remaining >= 255) { block.WriteByte(255); remaining -= 255; }
+            block.WriteByte((byte)remaining);
+        }
+        block.Write(decoded);
+        int compressedSize = checked((int)block.Length);
+        int padding = 16 - compressedSize % 16;
+        block.Write(Enumerable.Repeat((byte)padding, padding).ToArray());
+        var encrypted = Decrypt(block.ToArray(), token); // CTR is symmetric.
+        var result = new byte[Header + encrypted.Length + 32];
+        if (result.Length > Limit) throw new InvalidDataException("The edited save exceeds the supported file size.");
+        original.AsSpan(0, Header).CopyTo(result);
+        encrypted.CopyTo(result, Header);
+        void Put(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(offset), value);
+        Put(24, Header + compressedSize);
+        Put(28, Header + decoded.Length);
+        Put(360, result.Length);
+        Put(352, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(352), ProviderDigest(result.AsSpan(0, Header), token, 0x4bf672ed));
+        StoryIntegrity.Trailer(result.AsSpan(..^32), token).CopyTo(result.AsSpan(^32));
+        return result;
+    }
+
     internal static uint ProviderDigest(ReadOnlySpan<byte> bytes, CancellationToken token, uint seed = 0)
     {
         uint hash = seed;

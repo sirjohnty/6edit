@@ -1,5 +1,25 @@
+param([string]$Destination, [switch]$Check)
 $ErrorActionPreference = 'Stop'
-$destination = 'C:\Users\mjohn\Desktop\GTA6\6edit-1.0'
+$sourceRoot = Split-Path -Parent $PSScriptRoot
+$artifactsPath = & (Join-Path $PSScriptRoot 'get-artifacts-path.ps1')
+if ([string]::IsNullOrWhiteSpace($Destination)) {
+    $localOutput = Join-Path $sourceRoot '.release-root'
+    if (Test-Path -LiteralPath $localOutput -PathType Leaf) {
+        $Destination = (Get-Content -Raw -LiteralPath $localOutput -ErrorAction Stop).Trim()
+        if ([string]::IsNullOrWhiteSpace($Destination)) { throw 'The .release-root path is empty.' }
+    } else {
+        $project = [xml](Get-Content -Raw -LiteralPath (Join-Path $sourceRoot 'Directory.Build.props'))
+        $Destination = Join-Path $artifactsPath ('release/6edit-' + $project.Project.PropertyGroup.Version)
+    }
+}
+$destination = [IO.Path]::GetFullPath([IO.Path]::Combine($sourceRoot, $Destination))
+if ($destination.Equals($sourceRoot, [StringComparison]::OrdinalIgnoreCase) -or
+    $sourceRoot.StartsWith($destination.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    ($destination.StartsWith($sourceRoot + '\', [StringComparison]::OrdinalIgnoreCase) -and
+     !$destination.StartsWith($artifactsPath.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw 'Choose a release destination outside the source tree or inside its configured artifacts folder.'
+}
+if ($Check) { Write-Output $destination; return }
 $locks = [Collections.Generic.List[IO.FileStream]]::new()
 $changes = [Collections.Generic.List[object]]::new()
 $newFiles = [Collections.Generic.List[string]]::new()
@@ -19,8 +39,11 @@ function Assert-OrdinaryPath([string]$path) {
 function Move-Tracked([string]$source, [string]$target) {
     $source = [IO.Path]::GetFullPath($source)
     $target = [IO.Path]::GetFullPath($target)
+    $renamingData = $source.Equals($previousData, [StringComparison]::OrdinalIgnoreCase) -and
+        $target.Equals($data, [StringComparison]::OrdinalIgnoreCase)
     if (!$source.StartsWith($destination + '\', [StringComparison]::OrdinalIgnoreCase) -or
-        (!$target.StartsWith($archive + '\', [StringComparison]::OrdinalIgnoreCase) -and
+        (!$renamingData -and
+         !($archive -and $target.StartsWith($archive + '\', [StringComparison]::OrdinalIgnoreCase)) -and
          !$target.StartsWith($store + '\', [StringComparison]::OrdinalIgnoreCase))) {
         throw 'Unexpected migration path.'
     }
@@ -48,12 +71,38 @@ function Remove-EmptyDirectory([string]$path) {
 try {
     Assert-OrdinaryPath $destination
     $executable = Join-Path $destination '6edit.exe'
-    $data = Join-Path $destination 'Data'
+    $data = Join-Path $destination '6edit-data'
+    $previousData = Join-Path $destination 'Data'
     $store = Join-Path $data 'Store'
     $oldApplication = Join-Path $data 'Application'
     $running = Get-Process -Name '6edit' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -in @($executable, (Join-Path $data '6edit.exe'), (Join-Path $oldApplication '6edit.exe')) }
+        Where-Object { $_.Path -in @($executable, (Join-Path $data '6edit.exe'), (Join-Path $oldApplication '6edit.exe'),
+            (Join-Path $previousData '6edit.exe'), (Join-Path $previousData 'Application\6edit.exe')) }
     if ($running) { throw 'Close 6edit before building.' }
+    if (Test-Path -LiteralPath $previousData) {
+        if (Test-Path -LiteralPath $data) {
+            Remove-EmptyDirectory $previousData
+            if (Test-Path -LiteralPath $previousData) { throw 'Both support folders are populated. Their files were retained.' }
+        } else {
+            # Prevent a new launch through the normal entry point while old
+            # store handles are closed for the directory rename.
+            if (Test-Path -LiteralPath $executable) {
+                Assert-OrdinaryPath $executable
+                $locks.Add([IO.File]::Open($executable, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Delete))
+            }
+            $owners = [Collections.Generic.List[IO.FileStream]]::new()
+            try {
+                foreach ($relative in @('store.lock','Store\store.lock')) {
+                    $path = Join-Path $previousData $relative
+                    Assert-OrdinaryPath $path
+                    if (Test-Path -LiteralPath $path) {
+                        $owners.Add([IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None))
+                    }
+                }
+            } finally { foreach ($handle in $owners) { $handle.Dispose() } }
+            Move-Tracked $previousData $data
+        }
+    }
     [IO.Directory]::CreateDirectory($data) | Out-Null
     $legacyLock = Join-Path $data 'store.lock'
     Assert-OrdinaryPath $legacyLock
@@ -70,8 +119,8 @@ try {
         $target = [IO.Path]::GetFullPath((Join-Path $destination $entry.path))
         if (!$target.StartsWith($destination + '\', [StringComparison]::OrdinalIgnoreCase) -or
             ($entry.path -notin @('6edit.exe','6edit.ini') -and
-             $entry.path -notmatch '^(?i:Data[\\/])') -or
-            $entry.path -match '^(?i:Data[\\/](Store|Application|originals|backups|operations|staging|cache|logs)([\\/]|$)|Data[\\/](store|settings|catalogue|initial|prepared-store))') {
+             $entry.path -notmatch '^(?i:6edit-data[\\/])') -or
+            $entry.path -match '^(?i:6edit-data[\\/](Store|Application|originals|backups|operations|staging|cache|logs)([\\/]|$)|6edit-data[\\/](store|settings|catalogue|initial|prepared-store))') {
             throw 'Unexpected release output path.'
         }
         Assert-OrdinaryPath $target
@@ -85,10 +134,10 @@ try {
     Assert-OrdinaryPath $archive
     [IO.Directory]::CreateDirectory($archive) | Out-Null
     $prepared = Join-Path $archive 'new-data'
-    Copy-Item -LiteralPath (Join-Path $payload 'Data') -Destination $prepared -Recurse
-    $programFiles = @($manifest.payload | Where-Object path -match '^(?i:Data[\\/])')
+    Copy-Item -LiteralPath (Join-Path $payload '6edit-data') -Destination $prepared -Recurse
+    $programFiles = @($manifest.payload | Where-Object path -match '^(?i:6edit-data[\\/])')
     foreach ($entry in $programFiles) {
-        if ((Get-FileHash -LiteralPath (Join-Path $prepared $entry.path.Substring(5))).Hash -ne $entry.sha256) {
+        if ((Get-FileHash -LiteralPath (Join-Path $prepared $entry.path.Substring('6edit-data/'.Length))).Hash -ne $entry.sha256) {
             throw 'Prepared program copy failed verification.'
         }
     }
@@ -132,7 +181,7 @@ try {
     if (Test-Path -LiteralPath $oldApplication) { Move-Tracked $oldApplication (Join-Path $archive 'previous-application') }
 
     foreach ($entry in $programFiles) {
-        $relative = $entry.path.Substring(5)
+        $relative = $entry.path.Substring('6edit-data/'.Length)
         $target = Join-Path $data $relative
         if (Test-Path -LiteralPath $target) { Move-Tracked $target (Join-Path $archive ('previous-data/' + $relative)) }
         [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
@@ -165,8 +214,8 @@ try {
     }
     Write-Host ""
     Write-Host "Build ready at $executable"
-    Write-Host "Program files are in Data. Persistent records are in Data\Store."
-    Write-Host "Shared runtime requirements are in Data\Runtime-requirements.txt"
+    Write-Host "Program files are in 6edit-data. Persistent records are in 6edit-data\Store."
+    Write-Host "Shared runtime requirements are in 6edit-data\Runtime-requirements.txt"
     Write-Host "Previous program files are retained in $archive"
 }
 catch {
@@ -179,6 +228,7 @@ catch {
             [IO.File]::Move($path, $failed)
         }
         foreach ($directory in $removedDirectories) { [IO.Directory]::CreateDirectory($directory) | Out-Null }
+        foreach ($handle in $locks) { $handle.Dispose() }
         for ($i = $changes.Count - 1; $i -ge 0; $i--) {
             $change = $changes[$i]
             [IO.Directory]::CreateDirectory((Split-Path -Parent $change.Source)) | Out-Null
@@ -193,7 +243,11 @@ catch {
 finally {
     foreach ($handle in $locks) { $handle.Dispose() }
     if ($archive -and !(Test-Path -LiteralPath (Join-Path $data 'store.json'))) {
-        try { if ((Get-Item -LiteralPath $legacyLock).Length -eq 0) { [IO.File]::Delete($legacyLock) } }
+        try {
+            if ((Test-Path -LiteralPath $legacyLock) -and (Get-Item -LiteralPath $legacyLock).Length -eq 0) {
+                [IO.File]::Delete($legacyLock)
+            }
+        }
         catch [IO.IOException] { }
         catch [UnauthorizedAccessException] { }
     }

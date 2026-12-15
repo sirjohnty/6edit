@@ -26,9 +26,18 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     public static PortableStore Open(string executableFolder, bool compact = false)
     {
         string home = Path.GetFullPath(executableFolder);
-        var data = Path.Combine(home, "Data");
+        var data = Path.Combine(home, compact ? "6edit-data" : "Data");
+        if (compact)
+        {
+            string previous = Path.Combine(home, "Data");
+            if (HasStore(previous))
+            {
+                if (HasStore(data)) throw new InvalidDataException("Both data folders contain a store. Their records have been retained.");
+                data = previous;
+            }
+        }
         // A directly copied upgrade can still open its original store. The batch
-        // migrates that store under Data/Store while holding both ownership locks.
+        // migrates that store under 6edit-data/Store while holding ownership locks.
         bool legacy = File.Exists(Path.Combine(data, "store.json")) ||
             File.Exists(Path.Combine(data, "initialising.json")) || File.Exists(Path.Combine(data, "catalogue.sqlite"));
         if (compact && !legacy) data = Path.Combine(data, "Store");
@@ -47,6 +56,10 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
             return store;
         }
         catch { ownership.Dispose(); throw; }
+
+        static bool HasStore(string folder) => new[] { folder, Path.Combine(folder, "Store") }.Any(p =>
+            File.Exists(Path.Combine(p, "store.json")) || File.Exists(Path.Combine(p, "initialising.json")) ||
+            File.Exists(Path.Combine(p, "catalogue.sqlite")));
     }
 
     private PortableStore(string executableFolder, string data, FileStream owner)
@@ -106,6 +119,7 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     }
     private void Validate(Preferences value)
     {
+        GameLaunch.Validate(value.GameVersions);
         if (value.SchemaVersion != 1 || value.StoreId != id || value.Theme is not ("system" or "light" or "dark") ||
             value.WindowBounds is { Width: < 1 or > 65535 } or { Height: < 1 or > 65535 } ||
             new[] {value.LastPcPickerFolder, value.LastExportFolder}.Any(p => p is not null &&

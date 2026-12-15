@@ -60,6 +60,81 @@ public class ReplacementSlotTests
         .ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
 
     [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void DeleteArchivesAllGenerationsBacksUpEveryFileAndMakesTheSlotReusable(int position)
+    {
+        var selected = Profile;
+        // Create an additional complete generation to guard against resurrecting history.
+        var replace = Store.Review(selected, selected.Slots[position], position == 0
+            ? Path.Combine(selected.Slots[0].RevisionPaths.Single(), "0") : donor, default);
+        if (position == 1) Store.Commit(replace, default);
+        selected = Profile;
+        string container = Path.Combine(profile, PcSourceReader.FolderName(position));
+        var before = Snapshot();
+        var removed = before.Where(p => p.Key.StartsWith(container + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var review = Store.ReviewDeletion(selected, selected.Slots[position], default);
+        Assert.ThrowsExactly<OperationCanceledException>(() => Store.DeleteSave(review, new(true)));
+        Assert.IsTrue(Directory.Exists(container));
+        Store.DeleteSave(review, default);
+        Assert.AreEqual(SlotState.Empty, Profile.Slots[position].State);
+        Assert.IsFalse(Directory.Exists(container));
+        string archive = Directory.GetDirectories(profile, ".6edit-staging-deleted-*").Single();
+        foreach (var file in removed)
+            Assert.AreEqual(file.Value, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(archive, Path.GetRelativePath(container, file.Key))))));
+        foreach (var file in before.Except(removed)) Assert.AreEqual(file.Value, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file.Key))));
+        string operation = Directory.GetDirectories(Path.Combine(app, "Data", "operations"))
+            .Single(p => File.Exists(Path.Combine(p, "deletion.json")));
+        Guid op = Guid.ParseExact(Path.GetFileName(operation), "N");
+        string backup = Path.Combine(app, "Data", "backups", op.ToString("N"));
+        using (var protection = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(backup, "protection.json"))))
+        {
+            var entries = protection.RootElement.GetProperty("files").EnumerateArray().ToArray();
+            Assert.AreEqual(removed.Length, entries.Length);
+            foreach (var entry in entries)
+                Assert.AreEqual(entry.GetProperty("sha256").GetString(), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(backup, entry.GetProperty("copy").GetString()!)))));
+        }
+        // Simulate a lost completion acknowledgement and reopen the store.
+        File.Delete(Path.Combine(operation, "effect-verified.json"));
+        store!.Dispose(); store = PortableStore.Open(app);
+        Assert.IsTrue(Store.PendingOperations().Single().IsDeletion);
+        StringAssert.Contains(Store.CheckDeletion(op, Profile), "match the prepared output");
+        Assert.AreEqual(0, Store.PendingOperations().Count);
+        var empty = Profile;
+        string input = position == 0 ? Path.Combine(archive, Path.GetRelativePath(container, selected.Slots[0].RevisionPaths.Single()), "0") : donor;
+        Store.Commit(Store.Review(empty, empty.Slots[position], input, default), default);
+        Assert.AreEqual(SlotState.Present, Profile.Slots[position].State);
+    }
+
+    [TestMethod]
+    public void DeleteRejectsEmptyAndStaleSlotsAndAnAlteredHistoricalFile()
+    {
+        var selected = Profile;
+        Assert.ThrowsExactly<InvalidDataException>(() => Store.ReviewDeletion(selected, selected.Slots[2], default));
+        var review = Store.ReviewDeletion(selected, selected.Slots[1], default);
+        Store.Commit(Store.Review(selected, selected.Slots[1], donor, default), default);
+        Assert.ThrowsExactly<IOException>(() => Store.DeleteSave(review, default));
+        var updated = Profile;
+        review = Store.ReviewDeletion(updated, updated.Slots[1], default);
+        string historical = Path.Combine(selected.Slots[1].RevisionPaths.Single(), "0");
+        byte[] bytes = File.ReadAllBytes(historical); bytes[^1] ^= 1; File.WriteAllBytes(historical, bytes);
+        Assert.ThrowsExactly<IOException>(() => Store.DeleteSave(review, default));
+        Assert.IsTrue(Directory.Exists(Path.Combine(profile, PcSourceReader.FolderName(1))));
+        Assert.AreEqual(0, Directory.GetDirectories(profile, ".6edit-staging-deleted-*").Length);
+    }
+
+    [TestMethod]
+    public void DeletingEveryStorySlotLeavesTheProfileDiscoverable()
+    {
+        foreach (int position in new[] { 0, 1 })
+        {
+            var selected = Profile;
+            Store.DeleteSave(Store.ReviewDeletion(selected, selected.Slots[position], default), default);
+        }
+        Assert.IsTrue(Profile.Slots.All(s => s.State == SlotState.Empty));
+    }
+
+    [TestMethod]
     [DataRow(2)]
     [DataRow(15)]
     public void EmptyManualSlotCreatesItsOwnContainerAndRecoversAfterRestart(int position)

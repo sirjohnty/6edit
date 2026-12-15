@@ -9,7 +9,7 @@
   <Target Name="CreateReleaseLauncher" AfterTargets="Publish">
     <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
                    AppHostDestinationPath="$(PublishDir)../6edit.exe"
-                   AppBinaryName="Data/SixEdit.Launcher.dll"
+                   AppBinaryName="6edit-data/SixEdit.Launcher.dll"
                    IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
                    WindowsGraphicalUserInterface="true" />
     <Delete Files="$(PublishDir)SixEdit.Launcher.exe" />

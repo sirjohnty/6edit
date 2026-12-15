@@ -11,7 +11,7 @@ public static class ReplacementWorkspace
     public static string Saves(string appData)
     {
         var directory = new DirectoryInfo(Path.GetFullPath(appData));
-        if (directory.Name == "Store" && directory.Parent?.Name == "Data") directory = directory.Parent;
+        if (directory.Name == "Store" && (directory.Parent?.Name is "6edit-data" or "Data")) directory = directory.Parent;
         return Path.GetFullPath(Path.Combine(directory.FullName, "..", "..", "replacement-test-data", "7952987A", "saves"));
     }
 

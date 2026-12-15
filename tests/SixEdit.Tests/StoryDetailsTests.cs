@@ -23,6 +23,15 @@ public class StoryDetailsTests
     private const string Bank = """
         {"$0x45a134ec":{"$0x1e1e8a08":[{"$0x6d0bd92f":3221225475,"$0x818f6f6d":0}]}}
         """;
+    private const uint InventoryTag = 0xd3f59a5e;
+    private const string Checking = """
+        {"$0x789bdd41":[{"$0xfc8f2620":{
+          "$0xb4bfeab1":[1,2,3],"$0xc5730137":[-1,0,1],
+          "$0xbe8e255c":[869874572,642088078,2084597891],"$0x12ae4287":[3359303526,1490883802,6837455],
+          "$0xe3fead7a":[1,1,0],"$0x63b44f39":[false,false,false]},
+          "$0xd558e4da":[1,2],"$0xabb1e011":[1,17,33]},
+          {"$0xfc8f2620":{"$0xbe8e255c":[]}}]}
+        """;
 
     private static byte[] Container(params (uint Tag, string Body)[] parts)
     {
@@ -126,6 +135,141 @@ public class StoryDetailsTests
         Assert.AreEqual(new StoryDetails(), StorySections.Read(data, default));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28), uint.MaxValue);
         Assert.AreEqual(new StoryDetails(), StorySections.Read(data, default));
+    }
+
+    [TestMethod]
+    [DataRow(0L)]
+    [DataRow(1L)]
+    [DataRow(15000L)]
+    public void BalanceEditingPreservesOtherSectionsAndHandlesChangingNumberLengths(long balance)
+    {
+        var input = Container((CharacterTag, Profiles), (StatsTag, Stats), (InventoryTag, Checking), (BankTag, Bank));
+        var before = StorySections.Read(input, default);
+        var output = StorySections.EditBalance(input, balance, default);
+        Assert.AreEqual(before with { CheckingBalance = balance }, StorySections.Read(output, default));
+        int offset = BinaryPrimitives.ReadInt32LittleEndian(output.AsSpan(28));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(output.AsSpan(32));
+        CollectionAssert.AreEqual(input.AsSpan(offset, size).ToArray(), output.AsSpan(offset, size).ToArray());
+        var restored = StorySections.EditBalance(output, 0, default);
+        CollectionAssert.AreEqual(input, restored);
+    }
+
+    [TestMethod]
+    public void BalanceEditingRejectsUnknownConflictingAndOutOfRangeRecords()
+    {
+        var input = Container((StatsTag, Stats), (BankTag, Bank));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StorySections.EditBalance(input, -1, default));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StorySections.EditBalance(input, (long)int.MaxValue + 1, default));
+        Assert.ThrowsExactly<InvalidDataException>(() => StorySections.EditBalance(Container((StatsTag, Stats)), 100, default));
+        Assert.ThrowsExactly<InvalidDataException>(() => StorySections.EditBalance(Container((StatsTag, Stats),
+            (BankTag, Bank.Replace("818f6f6d\":0", "818f6f6d\":700"))), 100, default));
+        Assert.ThrowsExactly<OperationCanceledException>(() => StorySections.EditBalance(input, 100, new(true)));
+    }
+
+    [TestMethod]
+    public void SpendableInventoryOverridesMirrorsAndRepairsAnEarlierLedgerOnlyEdit()
+    {
+        var data = Container((StatsTag, Stats.Replace("[0,61042]", "[700,61042]")), (InventoryTag, Checking),
+            (BankTag, Bank.Replace("818f6f6d\":0", "818f6f6d\":700")));
+        Assert.AreEqual(0L, StorySections.Read(data, default).CheckingBalance);
+        Assert.AreEqual(15000L, StorySections.Checking(data, null, default).Maximum);
+        var edited = StorySections.EditBalance(data, 900, default);
+        Assert.AreEqual(900L, StorySections.Checking(edited, null, default).Balance);
+        Assert.AreEqual(900L, StorySections.Read(edited, default).CheckingBalance);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StorySections.EditBalance(data, 15001, default));
+    }
+
+    [TestMethod]
+    public void EmptyBankContainerGetsRegisteredMoneyRowWithoutChangingOtherInventoryEntries()
+    {
+        var empty = Checking.Replace("[1,2,3]", "[1,2]").Replace("[-1,0,1]", "[-1,0]")
+            .Replace("[869874572,642088078,2084597891]", "[869874572,642088078]")
+            .Replace("[3359303526,1490883802,6837455]", "[3359303526,1490883802]")
+            .Replace("[1,1,0]", "[1,1]").Replace("[false,false,false]", "[false,false]")
+            .Replace("[1,2],\"$0xabb1e011\":[1,17,33]", "[1],\"$0xabb1e011\":[1,17]");
+        var data = Container((StatsTag, Stats), (InventoryTag, empty), (BankTag, Bank));
+        var result = StorySections.EditBalance(data, 500, default);
+        Assert.AreEqual(500L, StorySections.Checking(result, null, default).Balance);
+        // Reopening validates parent linkage, column lengths and Items registration.
+        Assert.AreEqual(15000L, StorySections.Checking(result, null, default).Maximum);
+        Assert.AreEqual(0L, StorySections.Checking(StorySections.EditBalance(result, 0, default), null, default).Balance);
+    }
+
+    [TestMethod]
+    public void UnregisteredMoneyOrUnsupportedContainersCannotBeEdited()
+    {
+        foreach (string invalid in new[] { Checking.Replace("[1,17,33]", "[1,17]"), Checking.Replace("642088078", "12345") })
+        {
+            var data = Container((StatsTag, Stats), (InventoryTag, invalid), (BankTag, Bank));
+            Assert.IsNull(StorySections.Read(data, default).CheckingBalance);
+            Assert.ThrowsExactly<InvalidDataException>(() => StorySections.EditBalance(data, 100, default));
+        }
+    }
+
+    [TestMethod]
+    public void HigherTierFillsFirstContainerAndRegistersMoneyUnderAnEmptySecondContainer()
+    {
+        var higher = Checking.Replace("[1,2,3]", "[1,2,3,4]").Replace("[-1,0,1]", "[-1,0,1,0]")
+            .Replace("[869874572,642088078,2084597891]", "[869874572,642088078,2084597891,864635288]")
+            .Replace("[3359303526,1490883802,6837455]", "[3359303526,1490883802,6837455,1490883802]")
+            .Replace("[1,1,0]", "[1,1,0,1]").Replace("[false,false,false]", "[false,false,false,false]")
+            .Replace("[1,17,33]", "[1,17,33,49]");
+        var data = Container((StatsTag, Stats), (InventoryTag, higher), (BankTag, Bank));
+        Assert.AreEqual(100000L, StorySections.Checking(data, null, default).Maximum);
+        var result = StorySections.EditBalance(data, 16000, default);
+        Assert.AreEqual(16000L, StorySections.Checking(result, null, default).Balance);
+        int entry = 36; // second code section is the inventory.
+        int offset = BinaryPrimitives.ReadInt32LittleEndian(result.AsSpan(entry + 12));
+        int length = BinaryPrimitives.ReadInt32LittleEndian(result.AsSpan(entry + 16));
+        using var json = System.Text.Json.JsonDocument.Parse(result.AsMemory(offset, length));
+        var inv = json.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0xd3f59a5e").GetProperty("$0x789bdd41")[0];
+        var main = inv.GetProperty("$0xfc8f2620");
+        var qty = main.GetProperty("$0xe3fead7a");
+        Assert.AreEqual(5, qty.GetArrayLength());
+        Assert.AreEqual(15000L, qty[2].GetInt64());
+        Assert.AreEqual(1000L, qty[4].GetInt64());
+        Assert.AreEqual(4L, inv.GetProperty("$0xd558e4da")[2].GetInt64());
+        Assert.AreEqual(2L, main.GetProperty("$0xc5730137")[4].GetInt64());
+        Assert.AreEqual(65L, inv.GetProperty("$0xabb1e011")[4].GetInt64());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StorySections.EditBalance(data, 100001, default));
+    }
+
+    [TestMethod]
+    public void BothCharactersBankAndCombinedMirrorsAreRepairedFromInventory()
+    {
+        const string stats = """
+            {"$0x50983a95":[4178623527,4207245712],"$0xe93457ea":[624234076,3009629061],"$0x592f1d24":[0],
+            "$0x97232209":{"$0x92f37a48":[0,1,0,1],"$0x4d20ff5b":[0,0,0,0],
+            "$0x46be9d78":[0,0,1,1],"$0x450ce2f0":[700,40,0,10]}}
+            """;
+        var data = Container((StatsTag, stats), (InventoryTag, Checking),
+            (BankTag, Bank.Replace("818f6f6d\":0", "818f6f6d\":700")));
+        var edited = StorySections.EditBalance(data, 900, default);
+        int offset = BinaryPrimitives.ReadInt32LittleEndian(edited.AsSpan(28));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(edited.AsSpan(32));
+        using var json = System.Text.Json.JsonDocument.Parse(edited.AsMemory(offset, size));
+        var values = json.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x0635cbd9").GetProperty("$0x97232209").GetProperty("$0x450ce2f0");
+        CollectionAssert.AreEqual(new long[] { 900, 940, 900, 910 }, values.EnumerateArray().Select(e => e.GetInt64()).ToArray());
+    }
+
+    [TestMethod]
+    public void PendingBankMoneyStaysUntouchedWhenCheckingChanges()
+    {
+        var pending = Checking.Replace("[1,2,3]", "[1,2,3,4,5]").Replace("[-1,0,1]", "[-1,0,1,-1,2]")
+            .Replace("[869874572,642088078,2084597891]", "[869874572,642088078,2084597891,1913985731,2084597891]")
+            .Replace("[3359303526,1490883802,6837455]", "[3359303526,1490883802,6837455,3359303526,3461647605]")
+            .Replace("[1,1,0]", "[1,1,0,1,500]").Replace("[false,false,false]", "[false,false,false,false,false]")
+            .Replace("[1,2],\"$0xabb1e011\":[1,17,33]", "[1,2,4],\"$0xabb1e011\":[1,17,33,49,65]");
+        var data = Container((StatsTag, Stats), (InventoryTag, pending), (BankTag, Bank));
+        Assert.AreEqual(500L, StorySections.Checking(data, null, default).Pending);
+        var edited = StorySections.EditBalance(data, 900, default);
+        Assert.AreEqual(500L, StorySections.Checking(edited, null, default).Pending);
+        Assert.AreEqual(900L, StorySections.Checking(edited, null, default).Balance);
+        int offset = BinaryPrimitives.ReadInt32LittleEndian(edited.AsSpan(28));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(edited.AsSpan(32));
+        using var json = System.Text.Json.JsonDocument.Parse(edited.AsMemory(offset, size));
+        var values = json.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x0635cbd9").GetProperty("$0x97232209").GetProperty("$0x450ce2f0");
+        Assert.AreEqual(1400L, values[0].GetInt64());
     }
 
     [TestMethod]

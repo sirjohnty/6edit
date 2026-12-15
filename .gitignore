@@ -1,5 +1,10 @@
 /artifacts/
 /.artifacts-root
+/.release-root
+/development/
+/references.txt
+/6edit.ini
+**/6edit-data/
 **/bin/
 **/obj/
 **/Data/

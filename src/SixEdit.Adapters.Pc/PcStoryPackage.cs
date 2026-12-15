@@ -68,6 +68,45 @@ public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, Sa
             .Select(p => new OriginalComponent(p.Item1, p.Item2, Convert.ToHexString(SHA256.HashData(p.Item2)))).ToArray();
     }
 
+    public PcStoryPackage WithBalance(long balance, CancellationToken token)
+    {
+        if (balance is < 0 or > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(balance));
+        var verified = Open(Data, token);
+        if (verified.Summary.Details.CheckingBalance == balance) return verified;
+        var decoded = PcStoryBody.Decode(Data, token);
+        var edited = StorySections.EditBalance(decoded, balance, token);
+        var result = Open(PcStoryBody.Encode(Data, edited, token), token);
+        if (result.Summary != (verified.Summary with { Details = verified.Summary.Details with { CheckingBalance = balance } }))
+            throw new InvalidDataException("The edited save's summary changed unexpectedly.");
+        return result;
+    }
+
+    public long CheckingMaximum(CancellationToken token) => StorySections.Checking(PcStoryBody.Decode(Data, token), null, token).Maximum;
+
+    public (PcStoryPackage Package, IReadOnlyList<SaveEditChange> Changes) ApplyEdits(SaveEditRequest request, CancellationToken token)
+    {
+        var current = Open(Data, token);
+        var changes = new List<SaveEditChange>();
+        if (request.Balance is long balance && balance != current.Summary.Details.CheckingBalance)
+        {
+            var edited = current.WithBalance(balance, token);
+            changes.Add(new("Buckme Balance", current.Summary.Details.CheckingBalance is long prior ? $"${prior:N0}" : "Not available", $"${balance:N0}"));
+            current = edited;
+        }
+        if (request.MaxAmmo || request.MaxHealing)
+        {
+            var decoded = PcStoryBody.Decode(current.Data, token);
+            var next = StorySections.EditLoadout(decoded, request, changes, token);
+            if (!next.AsSpan().SequenceEqual(decoded))
+            {
+                var edited = Open(PcStoryBody.Encode(current.Data, next, token), token);
+                if (edited.Summary != current.Summary) throw new InvalidDataException("A loadout edit changed an unrelated save summary.");
+                current = edited;
+            }
+        }
+        return (current, changes.ToArray());
+    }
+
     private static uint HeaderChecksum(byte[] data, CancellationToken token)
     {
         Span<byte> header = stackalloc byte[HeaderSize];

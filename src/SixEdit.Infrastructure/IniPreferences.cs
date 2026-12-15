@@ -74,7 +74,9 @@ public sealed partial class PortableStore
             Theme = Value(app, "Theme") ?? "system",
             LastPcPickerFolder = Value(app, "LastPcPickerFolder"),
             LastExportFolder = Value(app, "LastExportFolder"),
-            WindowBounds = bounds
+            WindowBounds = bounds,
+            GameVersions = sections.TryGetValue("Launch", out var launch) && launch.TryGetValue("Versions", out string? versions)
+                ? JsonSerializer.Deserialize<GameLaunchProfile[]>(versions) ?? throw new InvalidDataException("Invalid launch versions.") : []
         };
         Validate(value);
         iniSections = sections;
@@ -93,6 +95,8 @@ public sealed partial class PortableStore
         app["Theme"] = value.Theme;
         app["LastPcPickerFolder"] = Encode(value.LastPcPickerFolder);
         app["LastExportFolder"] = Encode(value.LastExportFolder);
+        if (!sections.TryGetValue("Launch", out var launch)) sections["Launch"] = launch = new(StringComparer.OrdinalIgnoreCase);
+        launch["Versions"] = JsonSerializer.Serialize(value.GameVersions);
         if (!sections.TryGetValue("Window", out var window)) sections["Window"] = window = new(StringComparer.OrdinalIgnoreCase);
         foreach (string key in new[] { "X", "Y", "Width", "Height", "Maximised" }) window.Remove(key);
         if (value.WindowBounds is { } b)

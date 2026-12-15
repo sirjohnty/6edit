@@ -11,6 +11,91 @@ public class IniPreferencesTests
     private string App => Path.Combine(temporary.FullName, "6edit");
     private string Ini => Path.Combine(App, "6edit.ini");
 
+    [TestMethod]
+    public void GameVersionsPersistThroughConfigurationRemovalAndUnrelatedSettingsChanges()
+    {
+        var first = new GameLaunchProfile(Guid.NewGuid(), "Larp 1.3.1", Path.Combine(temporary.FullName, "Game files", "launch.cmd"), temporary.FullName, "--profile \"My game\" --value=a=b;c#d");
+        var second = new GameLaunchProfile(Guid.NewGuid(), "Another version", Path.Combine(temporary.FullName, "Other", "game.exe"), temporary.FullName);
+        using (var store = PortableStore.Open(App)) store.Save(store.Settings with { GameVersions = [first, second] });
+        StringAssert.Contains(File.ReadAllText(Ini), "[Launch]");
+        using (var store = PortableStore.Open(App))
+        {
+            CollectionAssert.AreEqual(new[] { first, second }, store.Settings.GameVersions);
+            store.Save(store.Settings with { Theme = "dark" });
+        }
+        using (var store = PortableStore.Open(App))
+        {
+            CollectionAssert.AreEqual(new[] { first, second }, store.Settings.GameVersions);
+            store.Save(store.Settings with { GameVersions = [first with { Name = "Updated name", Arguments = "--changed" }] });
+        }
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.AreEqual(first.Id, store.Settings.GameVersions.Single().Id);
+            Assert.AreEqual("Updated name", store.Settings.GameVersions.Single().Name);
+            Assert.AreEqual("--changed", store.Settings.GameVersions.Single().Arguments);
+            store.Save(store.Settings with { GameVersions = [] });
+        }
+        using var reopened = PortableStore.Open(App);
+        Assert.AreEqual(0, reopened.Settings.GameVersions.Length);
+        Assert.AreEqual("dark", reopened.Settings.Theme);
+    }
+
+    [TestMethod]
+    public void InvalidGameConfigurationDoesNotReplaceSavedSettingsAndMissingGamesCanStillBeConfigured()
+    {
+        var game = new GameLaunchProfile(Guid.NewGuid(), "Game", Path.Combine(temporary.FullName, "missing.exe"), temporary.FullName);
+        using (var store = PortableStore.Open(App))
+        {
+            store.Save(store.Settings with { GameVersions = [game] });
+            string before = File.ReadAllText(Ini);
+            foreach (var invalid in new[] { game with { Name = "" }, game with { Executable = "relative.exe" },
+                game with { WorkingDirectory = "relative" }, game with { Arguments = "line\nbreak" }, game with { Executable = Path.Combine(temporary.FullName, "file.txt") } })
+                Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [invalid] }));
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [game, game with { Id = Guid.NewGuid(), Name = "GAME" }] }));
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [game, game with { Name = "Other" }] }));
+            Assert.AreEqual(before, File.ReadAllText(Ini));
+        }
+        using var reopened = PortableStore.Open(App);
+        Assert.AreEqual(game, reopened.Settings.GameVersions.Single());
+        Assert.ThrowsExactly<FileNotFoundException>(() => GameLaunch.Prepare(game));
+    }
+
+    [TestMethod]
+    public void LaunchPreparationPreservesFileWorkingFolderAndArgumentsWithoutRunningAnything()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(temporary.FullName, "Game files")).FullName;
+        string executable = Path.Combine(folder, "game.exe"); File.WriteAllText(executable, "non-executable test fixture");
+        string arguments = "--profile \"My saves\" --windowed";
+        var game = new GameLaunchProfile(Guid.NewGuid(), "My version", executable, temporary.FullName, arguments);
+        var start = GameLaunch.Prepare(game);
+        Assert.AreEqual(executable, start.FileName);
+        Assert.AreEqual(temporary.FullName, start.WorkingDirectory);
+        Assert.AreEqual(arguments, start.Arguments);
+        Assert.IsTrue(start.UseShellExecute);
+        Assert.ThrowsExactly<DirectoryNotFoundException>(() => GameLaunch.Prepare(game with { WorkingDirectory = Path.Combine(temporary.FullName, "missing") }));
+        foreach (string extension in new[] { ".cmd", ".bat", ".lnk" })
+        {
+            string path = Path.ChangeExtension(executable, extension); File.WriteAllText(path, "fixture only");
+            Assert.AreEqual(path, GameLaunch.Prepare(game with { Executable = path }).FileName);
+        }
+    }
+
+    [TestMethod]
+    public void BrokenLaunchIniRecoversThePreviousVersionConfiguration()
+    {
+        var game = new GameLaunchProfile(Guid.NewGuid(), "Game", Path.Combine(temporary.FullName, "missing.exe"), temporary.FullName);
+        using (var store = PortableStore.Open(App))
+        {
+            store.Save(store.Settings with { GameVersions = [game] });
+            store.Save(store.Settings with { Theme = "dark" });
+        }
+        string ini = File.ReadAllText(Ini);
+        File.WriteAllText(Ini, ini.Replace("Versions=[", "Versions=invalid["));
+        using var recovered = PortableStore.Open(App);
+        Assert.IsNotNull(recovered.Notice);
+        Assert.AreEqual(game, recovered.Settings.GameVersions.Single());
+    }
+
     [TestInitialize]
     public void Start() => temporary = Directory.CreateTempSubdirectory("SixEdit-ini-");
 
@@ -73,17 +158,18 @@ public class IniPreferencesTests
     [TestMethod]
     public void CompactStoreCreatesOnlyPopulatedDirectoriesAndKeepsIniAtTheRoot()
     {
-        Directory.CreateDirectory(Path.Combine(App, "Data"));
-        File.WriteAllText(Path.Combine(App, "Data", "SixEdit.Desktop.dll"), "program fixture");
+        Directory.CreateDirectory(Path.Combine(App, "6edit-data"));
+        File.WriteAllText(Path.Combine(App, "6edit-data", "SixEdit.Desktop.dll"), "program fixture");
         using (var store = PortableStore.Open(App, compact: true))
         {
-            Assert.AreEqual(Path.Combine(App, "Data", "Store"), store.DataFolder);
+            Assert.AreEqual(Path.Combine(App, "6edit-data", "Store"), store.DataFolder);
             Assert.AreEqual(0, store.PendingOperations().Count);
             Assert.AreEqual(0, Directory.GetDirectories(store.DataFolder).Length);
             store.Save(store.Settings with { Theme = "dark" });
         }
         Assert.IsTrue(File.Exists(Ini));
         Assert.IsFalse(File.Exists(Path.Combine(App, "Data", "6edit.ini")));
+        Assert.IsFalse(File.Exists(Path.Combine(App, "6edit-data", "6edit.ini")));
         using var reopened = PortableStore.Open(App, compact: true);
         Assert.AreEqual("dark", reopened.Settings.Theme);
         Assert.AreEqual(0, Directory.GetDirectories(reopened.DataFolder).Length);
@@ -103,5 +189,24 @@ public class IniPreferencesTests
         Assert.AreEqual(identity, migrated.Settings.StoreId);
         Assert.AreEqual("light", migrated.Settings.Theme);
         Assert.IsFalse(Directory.Exists(Path.Combine(App, "Data", "Store")));
+    }
+
+    [TestMethod]
+    public void RenamedReleaseReadsAnExistingDataStoreUntilTheBatchMovesIt()
+    {
+        Guid identity;
+        using (var store = PortableStore.Open(App, compact: true))
+        {
+            identity = store.Settings.StoreId;
+            store.Save(store.Settings with { Theme = "dark" });
+        }
+        Directory.Move(Path.Combine(App, "6edit-data"), Path.Combine(App, "Data"));
+        Directory.CreateDirectory(Path.Combine(App, "6edit-data"));
+        File.WriteAllText(Path.Combine(App, "6edit-data", "SixEdit.Desktop.dll"), "new program fixture");
+        using var reopened = PortableStore.Open(App, compact: true);
+        Assert.AreEqual(identity, reopened.Settings.StoreId);
+        Assert.AreEqual("dark", reopened.Settings.Theme);
+        Assert.AreEqual(Path.Combine(App, "Data", "Store"), reopened.DataFolder);
+        Assert.IsFalse(Directory.Exists(Path.Combine(App, "6edit-data", "Store")));
     }
 }

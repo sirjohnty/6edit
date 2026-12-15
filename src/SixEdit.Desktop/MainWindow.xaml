@@ -4,7 +4,7 @@
     xmlns:core="using:SixEdit.Core"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
-        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
+        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate" ItemInvoked="InvokeMenuItem">
         <NavigationView.PaneToggleButtonStyle>
             <Style TargetType="Button" BasedOn="{StaticResource PaneToggleButtonStyle}">
                 <Setter Property="Template">
@@ -87,30 +87,45 @@
             </Style>
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
+            <NavigationViewItem x:Name="LaunchNav" Content="Launcher" Icon="Play" Tag="launch"/>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
+            <NavigationViewItem x:Name="EditNav" Content="Edit" Icon="Edit" Tag="edit" SelectsOnInvoked="False"/>
         </NavigationView.MenuItems>
         <NavigationView.FooterMenuItems>
             <NavigationViewItem x:Name="SettingsNav" Content="Settings" Icon="Setting" Tag="settings"/>
         </NavigationView.FooterMenuItems>
+        <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,20,24,24" Spacing="16">
+                <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level1"/>
+                <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" MaxWidth="680" HorizontalAlignment="Left">
+                    <TextBlock x:Name="LaunchEmpty" Text="Add a game version to get started." TextWrapping="Wrap"/>
+                    <ComboBox x:Name="LaunchVersions" Header="Game version" DisplayMemberPath="Name"
+                        HorizontalAlignment="Left" Width="280" SelectionChanged="SelectGameVersion"/>
+                    <TextBlock x:Name="LaunchPath" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="LaunchGameButton" Content="Launch" Click="LaunchConfiguredGame" IsEnabled="False"/>
+                        <Button x:Name="ConfigureGameButton" Content="Configure" Click="ConfigureGameVersion" IsEnabled="False"/>
+                        <Button x:Name="RemoveGameButton" Content="Remove" Click="RemoveGameVersion" IsEnabled="False"/>
+                    </StackPanel>
+                    <Button x:Name="AddGameButton" Content="Add version" Click="AddGameVersion"/>
+                    <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
                 <StackPanel x:Name="SavesPage" Spacing="16">
-                    <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
                     <TextBlock Text="{x:Bind Model.Source, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Import saves" IsEnabled="False"/>
                         <Button x:Name="ChangeButton" Content="Change source">
                             <Button.Flyout>
                                 <MenuFlyout>
                                     <MenuFlyoutItem Text="PC Recomp" Click="PickFolder"/>
-                                    <MenuFlyoutItem Text="Xbox Series X|S" IsEnabled="False"/>
+                                    <MenuFlyoutItem Text="Xbox Series X|S" Click="PickXbox"/>
                                     <MenuFlyoutItem Text="PlayStation 5" IsEnabled="False"/>
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
-                        <Button Content="Backups" IsEnabled="False"/>
+                        <Button x:Name="SendXboxButton" Content="Upload" Visibility="Collapsed" Click="SendXbox"/>
                     </StackPanel>
-                    <TextBlock x:Name="SourcePrompt" Text="Choose a save folder using Change source." TextWrapping="Wrap"/>
                     <Grid x:Name="Workspace" ColumnSpacing="16" RowSpacing="16" SizeChanged="LayoutDetails" Visibility="Collapsed">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition x:Name="DetailWidth" Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -180,20 +195,24 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                    <TextBlock x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <Button x:Name="ReviewButton" Content="Review operation" Visibility="Collapsed" Click="ReviewOperation"/>
                 </StackPanel>
                 <StackPanel x:Name="SettingsPage" Spacing="16" Visibility="Collapsed">
-                    <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1"/>
                     <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="ChooseTheme">
                         <ComboBoxItem Content="Use Windows setting" Tag="system"/>
                         <ComboBoxItem Content="Light" Tag="light"/><ComboBoxItem Content="Dark" Tag="dark"/>
                     </ComboBox>
                     <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                    <TextBlock Text="6edit · 0.1.0 development build"/>
+                    <TextBlock Text="6edit by sirjohnty · 0.5.0"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
+                    <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
-                <TextBlock x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                <Button x:Name="ReviewButton" Content="Review operation" Visibility="Collapsed" Click="ReviewOperation"/>
             </StackPanel>
         </ScrollViewer>
+            <Image Source="ms-appx:///Assets/icon.png" Width="96" Height="96" Margin="0,20,24,0"
+                HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
+                Stretch="Uniform" AutomationProperties.Name="6edit"/>
+        </Grid>
     </NavigationView>
 </Window>

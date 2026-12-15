@@ -16,14 +16,16 @@ public partial class App : Microsoft.UI.Xaml.Application
         try
         {
             var location = new DirectoryInfo(AppContext.BaseDirectory);
-            string home = location.Name == "Data" ? location.Parent!.FullName :
-                location.Name == "Application" && location.Parent?.Name == "Data"
+            string home = location.Name is "6edit-data" or "Data" ? location.Parent!.FullName :
+                location.Name == "Application" && (location.Parent?.Name is "6edit-data" or "Data")
                     ? location.Parent.Parent!.FullName : location.FullName;
             var store = PortableStore.Open(home, compact: true);
-            var reader = new PcSourceReader(store.DataFolder);
+            var reader = new SaveSourceReader(new PcSourceReader(store.DataFolder), store);
             var session = new SaveSession(reader);
-            window = new MainWindow(new SavesViewModel(session, new OriginalExport(reader, store), reader, store), store, store, store.Notice);
-            window.Closed += (_, _) => store.Dispose();
+            var model = new SavesViewModel(session, new OriginalExport(reader, store), reader, store, store, store,
+                new NativeXboxConnectionFactory(Path.Combine(AppContext.BaseDirectory, "Xbox")), store);
+            window = new MainWindow(model, store, store, store.Notice);
+            window.Closed += async (_, _) => { await model.DisposeAsync(); store.Dispose(); };
         }
         catch (Exception ex)
         {

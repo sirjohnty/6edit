@@ -13,11 +13,12 @@ public sealed partial class PortableStore : ISlotReplacement
         int Position, string InputHash, string? PriorRevision, string NextRevision, string? StagingFolder = null);
 
     public bool CanReplace(SaveProfile? profile, SaveSlot slot) => profile is not null &&
-        profile.Slots.Contains(slot) && slot.State is SlotState.Present or SlotState.Empty;
+        profile.Slots.Contains(slot) && (IsXboxFolder(profile.Folder) ? slot.State == SlotState.Present : slot.State is SlotState.Present or SlotState.Empty);
 
     public ReplacementReview Review(SaveProfile profile, SaveSlot slot, string input, CancellationToken token)
     {
         if (!CanReplace(profile, slot)) throw new InvalidDataException("Choose a complete save or an empty slot.");
+        if (IsXboxFolder(profile.Folder)) return ReviewXboxReplacement(profile, slot, input, token);
         string folder = CheckReplacementProfile(profile.Folder);
         var capture = new PcSourceReader(root).CaptureCurrent(folder, slot.Position, token);
         if ((capture is null) != (slot.State == SlotState.Empty) ||
@@ -51,6 +52,13 @@ public sealed partial class PortableStore : ISlotReplacement
         if (Convert.ToHexString(SHA256.HashData(original)) != review.InputHash)
             throw new IOException("The new save changed after comparison. Choose it again.");
         var package = PcStoryPackage.Open(original, token).ForDestination(review.Position, token);
+        CommitPackage(review, package, original, token);
+    }
+
+    private void CommitPackage(ReplacementReview review, PcStoryPackage package, byte[] original, CancellationToken token)
+    {
+        if (IsXboxFolder(review.Profile)) { CommitXboxPackage(review, package, token); return; }
+        string profile = CheckReplacementProfile(review.Profile);
         token.ThrowIfCancellationRequested();
         var target = new RevisionTarget(this, profile, review.Position);
         var capture = target.Capture();

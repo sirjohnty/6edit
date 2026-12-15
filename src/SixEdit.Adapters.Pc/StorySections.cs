@@ -4,7 +4,7 @@ using SixEdit.Core;
 
 namespace SixEdit.Adapters.Pc;
 
-internal static class StorySections
+internal static partial class StorySections
 {
     private const uint Characters = 0x22a87829, Statistics = 0x0635cbd9, Banking = 0x6296c122;
     private const uint TotalOwner = 1532948478, LuciaOwner = 3009629061, JasonOwner = 624234076;
@@ -30,7 +30,7 @@ internal static class StorySections
             uint tag = Word(entry), offset = Word(entry + 12), size = Word(entry + 16);
             if (offset < tableEnd || offset > data.Length || size > data.Length - offset) return false;
             if (size > 0) ranges.Add(((int)offset, (int)(offset + size)));
-            if ((i < code && tag is Characters or Statistics) || (i >= code && tag == Banking))
+            if ((i < code && tag is Characters or Statistics or Inventory) || (i >= code && tag == Banking))
                 if (!sections.TryAdd(tag, ((int)offset, (int)size))) sections[tag] = default;
         }
         ranges.Sort();
@@ -41,6 +41,7 @@ internal static class StorySections
         var stats = new Dictionary<(uint Name, uint Owner), long?>();
         long? ledgerBalance = null;
         uint? ledgerOwner = null;
+        long? inventoryBalance = null;
         foreach (var (tag, section) in sections)
         {
             token.ThrowIfCancellationRequested();
@@ -52,6 +53,7 @@ internal static class StorySections
                 var root = Field(wrapper, $"$0x{tag:x8}");
                 if (tag == Characters) details = ReadCharacters(root);
                 if (tag == Statistics) stats = ReadStats(root, token);
+                if (tag == Inventory) inventoryBalance = PlanChecking(root, null, token).Balance;
                 if (tag == Banking)
                 {
                     var transactions = ArrayField(Field(root, "$0x45a134ec"), "$0x1e1e8a08");
@@ -64,13 +66,14 @@ internal static class StorySections
                     };
                 }
             }
-            catch (JsonException) { /* An unreadable section leaves only its dependent fields unavailable. */ }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or FormatException or OverflowException)
+            { /* An unreadable section leaves only its dependent fields unavailable. */ }
         }
         long? ms = stats.GetValueOrDefault((PlayingTime, TotalOwner));
         result = details with
         {
             PlaytimeMilliseconds = ms >= 0 ? ms : null,
-            CheckingBalance = ledgerOwner is uint owner && stats.GetValueOrDefault((BankBalance, owner)) == ledgerBalance
+            CheckingBalance = sections.ContainsKey(Inventory) ? inventoryBalance : ledgerOwner is uint owner && stats.GetValueOrDefault((BankBalance, owner)) == ledgerBalance
                 ? ledgerBalance : null
         };
         return true;

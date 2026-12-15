@@ -142,7 +142,7 @@ public sealed partial class PortableStore : IOperationReview
             }
             string protection = Path.Combine(Path.GetRelativePath(home, root), record.Backup);
             messages.Add(new(record.OperationId, record.Identity, $"The last recorded phase is commit intent. Protection is retained in {protection}.",
-                File.Exists(Path.Combine(folder, "replacement.json"))));
+                File.Exists(Path.Combine(folder, "replacement.json")), File.Exists(Path.Combine(folder, "edit.json")), File.Exists(Path.Combine(folder, "xbox-edit.json")), File.Exists(Path.Combine(folder, "deletion.json"))));
         }
         return messages;
     }

@@ -40,6 +40,7 @@ public sealed partial class MainWindow
         using var task = new CancellationTokenSource();
         discovery = task;
         ChangeButton.IsEnabled = false;
+        SendXboxButton.IsEnabled = false;
         try
         {
             var picker = new FileOpenPicker(AppWindow.Id) { Title = "Choose a replacement save" };
@@ -91,6 +92,7 @@ public sealed partial class MainWindow
             discovery = null;
             ChangeButton.IsEnabled = true;
             UpdateReview();
+            UpdateXboxButton();
             ((Slots.ContainerFromIndex(slot.Position) as ListViewItem) ?? row).Focus(FocusState.Programmatic);
         }
     }

@@ -28,11 +28,12 @@ public sealed partial class MainWindow : Window
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
         Shell.KeyboardAccelerators.Add(cancel);
-        Shell.SelectedItem = SavesNav;
+        Shell.SelectedItem = LaunchNav;
         ThemeChoice.SelectedIndex = store.Settings.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
         ApplyTheme(store.Settings.Theme);
         RestoreBounds();
         Notice.Text = initialNotice ?? "";
+        RefreshGameVersions();
         UpdateReview();
         ready = true;
         AppWindow.Changed += (_, args) =>
@@ -78,8 +79,20 @@ public sealed partial class MainWindow : Window
     {
         if (SavesPage is null || args.SelectedItem is not NavigationViewItem item) return;
         bool saves = Equals(item.Tag, "saves");
+        bool launch = Equals(item.Tag, "launch");
+        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : "Settings";
         SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPage.Visibility = saves ? Visibility.Collapsed : Visibility.Visible;
+        LaunchPage.Visibility = launch ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = Equals(item.Tag, "settings") ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void InvokeMenuItem(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: "edit" })
+        {
+            await EditSave(null);
+            return;
+        }
     }
 
     private void ApplyTheme(string theme) => Shell.RequestedTheme = theme switch
@@ -91,8 +104,8 @@ public sealed partial class MainWindow : Window
     {
         if (!ready || ThemeChoice.SelectedItem is not ComboBoxItem { Tag: string theme }) return;
         ApplyTheme(theme);
-        try { store.Save(store.Settings with { Theme = theme }); }
-        catch (Exception ex) { Notice.Text = "Appearance could not be saved. " + ex.Message; }
+        try { store.Save(store.Settings with { Theme = theme }); SettingsNotice.Text = ""; }
+        catch (Exception ex) { SettingsNotice.Text = "Appearance could not be saved. " + ex.Message; }
     }
 
     private async void PickFolder(object sender, RoutedEventArgs args)
@@ -109,7 +122,6 @@ public sealed partial class MainWindow : Window
             if (result is null) return;
             Notice.Text = "Reading the selected folder…";
             if (!await Model.ChangeSourceAsync(result.Path, ChooseProfile, current.Token)) { Notice.Text = ""; return; }
-            SourcePrompt.Visibility = Visibility.Collapsed;
             SlotWidth.Width = MeasureColumn(Model.Rows.Select(r => r.Label).Append("Slot"));
             DateWidth.Width = MeasureColumn(Model.Rows.Select(r => r.DateSaved).Append("Date saved"));
             Workspace.Visibility = Visibility.Visible;
@@ -120,7 +132,7 @@ public sealed partial class MainWindow : Window
         }
         catch (OperationCanceledException) { Notice.Text = "Folder reading cancelled."; }
         catch (Exception ex) { Notice.Text = ex.Message; }
-        finally { discovery = null; ChangeButton.IsEnabled = true; ChangeButton.Focus(FocusState.Programmatic); }
+        finally { discovery = null; ChangeButton.IsEnabled = true; UpdateXboxButton(); ChangeButton.Focus(FocusState.Programmatic); }
     }
 
     private async Task<SaveProfile?> ChooseProfile(IReadOnlyList<SaveProfile> profiles)
@@ -140,10 +152,14 @@ public sealed partial class MainWindow : Window
         foreach (string label in new[] { "Replace", "Edit", "Export", "Delete" })
         {
             var command = new MenuFlyoutItem { Text = label, IsEnabled =
-                label == "Replace" && (slot.State is SlotState.Present or SlotState.Empty) ||
-                label == "Export" && slot.State == SlotState.Present };
+                label == "Replace" && Model.CanCommitReplacement(slot) ||
+                label == "Edit" && slot.State == SlotState.Present ||
+                label == "Export" && slot.State == SlotState.Present ||
+                label == "Delete" && slot.State == SlotState.Present };
             if (label == "Export") command.Click += async (_, _) => await ExportRow(slot, row);
             if (label == "Replace") command.Click += async (_, _) => await ReplaceRow(slot, row);
+            if (label == "Edit") command.Click += async (_, _) => await EditSave(slot);
+            if (label == "Delete") command.Click += async (_, _) => await DeleteRow(slot, row);
             flyout.Items.Add(command);
         }
         flyout.Opening += (_, _) => Slots.SelectedItem = slot;
@@ -248,12 +264,32 @@ public sealed partial class MainWindow : Window
         {
             var pending = operations.PendingOperations().FirstOrDefault();
             if (pending is null) return;
+            if (pending.IsXboxEdit)
+            {
+                Notice.Text = await Model.CheckXboxEdit(pending.Id);
+                UpdateReview(); UpdateXboxButton();
+                return;
+            }
+            if (pending.IsEdit)
+            {
+                var editPicker = new FileOpenPicker(AppWindow.Id) { Title = "Choose the save recorded for this edit" };
+                var file = await editPicker.PickSingleFileAsync();
+                if (file is not null) Notice.Text = await Model.CheckEdit(pending.Id, file.Path);
+                UpdateReview();
+                return;
+            }
             var source = Model.SelectedFolder;
             var profile = Model.SelectedProfile;
             var review = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Review operation",
                 Content = pending.Target + "\n\n" + pending.Summary + (source is null ? "\n\nSelect the matching source before checking the operation." : ""),
-                PrimaryButtonText = pending.IsReplacement ? "Check slot" : "Choose export folder", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
+                PrimaryButtonText = pending.IsReplacement || pending.IsDeletion ? "Check slot" : "Choose export folder", IsPrimaryButtonEnabled = source is not null, CloseButtonText = "Close" };
             if (await review.ShowAsync() != ContentDialogResult.Primary || source is null || profile is null) return;
+            if (pending.IsDeletion)
+            {
+                Notice.Text = await Model.CheckDeletion(pending.Id);
+                UpdateReview();
+                return;
+            }
             if (pending.IsReplacement)
             {
                 Notice.Text = await Model.CheckReplacement(pending.Id);
