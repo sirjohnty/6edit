@@ -20,7 +20,7 @@ $before = @(Get-Inputs)
 Invoke-Dotnet publish @('publish', $desktop, '-c', $Configuration, '--no-restore', '--self-contained', 'false', '-r', 'win-x64', '-p:DebugType=None', '-p:DebugSymbols=false', '-o', $application, "-bl:$logDir/publish.binlog")
 $launcher = Join-Path $root 'src/SixEdit.Launcher/SixEdit.Launcher.csproj'
 Invoke-Dotnet launcher @('publish', $launcher, '-c', $Configuration, '--no-restore', '--self-contained', 'false', '-r', 'win-x64', '-o', $application, "-bl:$logDir/launcher.binlog")
-foreach ($required in @('6edit.exe','SixEdit.Desktop.dll','SixEdit.Desktop.deps.json','e_sqlite3.dll','Assets/background.png','Assets/icon.ico','Assets/icon.png','Xbox/Launch.ps1','Xbox/Broker.ps1','MainWindow.xbf','App.xbf','resources.pri','SixEdit.Launcher.dll')) {
+foreach ($required in @('6edit.exe','SixEdit.Desktop.dll','SixEdit.Desktop.deps.json','e_sqlite3.dll','Assets/background.png','Assets/icon.ico','Assets/icon.png','Xbox/Launch.ps1','Xbox/Broker.ps1','MainWindow.xbf','App.xbf','resources.pri','SixEdit.Launcher.dll','Microsoft.WindowsAppRuntime.Bootstrap.dll')) {
     if (!(Test-Path -LiteralPath (Join-Path $application $required) -PathType Leaf)) { throw "Missing application component $required" }
 }
 if (!(Test-Path -LiteralPath (Join-Path $staging '6edit.exe'))) { throw 'Release launcher missing' }

@@ -12,3 +12,8 @@ https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
 
 These are installed separately and shared with other applications.
 The .NET SDK is needed only to build 6edit.
+
+Start the root 6edit.exe. Its .NET host prompts if .NET is missing.
+Once .NET is available, 6edit checks Visual C++ and the Windows App Runtime.
+It offers the official Microsoft download when a runtime is unavailable.
+Install it yourself, then choose Retry. Cancel closes 6edit.

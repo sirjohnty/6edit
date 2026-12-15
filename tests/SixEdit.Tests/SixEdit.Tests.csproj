@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/SixEdit.Launcher/RuntimePrerequisites.cs" Link="Launcher/RuntimePrerequisites.cs" />
+    <Compile Include="../../src/SixEdit.Launcher/WindowsRuntimeProbe.cs" Link="Launcher/WindowsRuntimeProbe.cs" />
     <PackageReference Include="MSTest" Version="[4.5.3]" />
     <ProjectReference Include="../../src/SixEdit.Infrastructure/SixEdit.Infrastructure.csproj" />
     <ProjectReference Include="../../src/SixEdit.Adapters.Pc/SixEdit.Adapters.Pc.csproj" />

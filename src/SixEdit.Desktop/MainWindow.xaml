@@ -204,7 +204,7 @@
                         <ComboBoxItem Content="Light" Tag="light"/><ComboBoxItem Content="Dark" Tag="dark"/>
                     </ComboBox>
                     <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                    <TextBlock Text="6edit by sirjohnty · 0.5.0"/>
+                    <TextBlock Text="6edit by sirjohnty · 0.5.1"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
                     <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>

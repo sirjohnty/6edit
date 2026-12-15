@@ -5,7 +5,7 @@
       "sixedit.application": {
         "type": "Project",
         "dependencies": {
-          "SixEdit.Core": "[0.5.0, )"
+          "SixEdit.Core": "[0.5.1, )"
         }
       },
       "sixedit.core": {

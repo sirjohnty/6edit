@@ -6,12 +6,35 @@ Welcome to 6edit - a multi purpose launcher and toolset that has been designed t
 
 I initially planned this tool as a simple save-game manager to make the process of transferring save files between platforms easier, however I decided to expand the program to include more functions such as launching various versions of the game, individual save file editing and more.
 
+## Requirements for 0.5.1
+
+The current build targets **Windows 11 24H2 (build 26100) or newer, x64**.
+
+On a fresh Windows installation, install these Microsoft runtimes:
+
+| Requirement | Version / architecture | Download |
+| --- | --- | --- |
+| .NET Runtime | **10.0.x, Windows x64** — install the latest available 10.0 update | [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) — choose **.NET Runtime → Windows → x64** |
+| Windows App Runtime | **2.7.2, x64**, or a newer servicing update in the **2.7** series | [2.7.2 x64 installer](https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe) · [Microsoft download page](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads) |
+| Microsoft Visual C++ Redistributable | **v14, x64** — latest supported version | [x64 installer](https://aka.ms/vc14/vc_redist.x64.exe) · [Microsoft download page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) |
+
+The **.NET Desktop Runtime 10.0 x64** also includes the required .NET Runtime; either one is sufficient. The .NET SDK, Visual Studio and Windows SDK are only needed for development, not to run the release.
+
+When opened through the root `6edit.exe`, the .NET host prompts if .NET is missing. Once .NET is available, 6edit checks Visual C++ and the Windows App Runtime before opening the main window. Missing or unusable runtimes produce an offer to open the official Microsoft download, followed by a Retry/Cancel prompt. Install the runtime yourself, then choose Retry. The check does not install software automatically.
+
+For **Xbox cloud saves**, also install the [Xbox app for Windows](https://www.xbox.com/apps/xbox-app-for-pc), sign in with the account used on your console, and have an internet connection. The Xbox app is not needed for the launcher or local PC save management.
+
+Extract the entire release ZIP before running `6edit.exe`. Keep `6edit.ini` and the `6edit-data` folder beside the executable. The game itself must be installed separately.
+
 ## What are the goals of 6edit?
 - Provide a simple way to launch any PC recomp the user has installed
 - Make managing save files between platforms as simple as possible
 - Future plans to include a basic mod manager
 
 ## Disclaimers
+
+For source review, download verification and testing guidance, see [How to check 6edit before using it](SAFETY.md).
+
 - Always back up your saves and be careful especially when modifying saves for xbox
 - AI tools were used to assist in the development process (user interface excluded)
 - The program is a work in progress so there may be bugs
