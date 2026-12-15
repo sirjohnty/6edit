@@ -1,0 +1,14 @@
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)
+
+Map discovery schema and factual region identifiers were documented in
+engine/fog.py and engine/fogdata.py at commit
+d0767100bb1b1a8817f36f81c9ddcfd7abe74407.
+
+The reference describes 52 named regions and 837 map cells observed in
+game-written saves. Its provenance is retained in the embedded MapRegions.json.
+6edit's C# map writer is authored locally; no Python editor is bundled.
+
+The illegal-operation roster also records the factual owner/gang/location
+mappings in engine/gangs.py at that commit. Completion weights and ordering
+are documented in engine/checklist.py. The experimental C# reset writer
+is locally authored, with discovery evidence from the owner's save pair.

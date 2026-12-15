@@ -8,30 +8,50 @@ namespace SixEdit.Desktop;
 public sealed partial class MainWindow
 {
     private bool launchBusy;
+    private bool refreshingGameVersions;
+    private sealed record LauncherChoice(string Name, GameLaunchProfile? Profile);
+    private GameLaunchProfile? SelectedGameVersion => (LaunchVersions.SelectedItem as LauncherChoice)?.Profile;
 
     private void RefreshGameVersions(Guid? selected = null)
     {
-        selected ??= (LaunchVersions.SelectedItem as GameLaunchProfile)?.Id;
-        LaunchVersions.ItemsSource = store.Settings.GameVersions;
-        LaunchVersions.SelectedItem = store.Settings.GameVersions.FirstOrDefault(p => p.Id == selected)
-            ?? store.Settings.GameVersions.FirstOrDefault();
-        LaunchEmpty.Visibility = store.Settings.GameVersions.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        LaunchVersions.Visibility = LaunchPath.Visibility = store.Settings.GameVersions.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        selected ??= SelectedGameVersion?.Id;
+        var choices = store.Settings.GameVersions.Select(p => new LauncherChoice(p.Name, p)).ToList();
+        if (choices.Count < 32) choices.Add(new("Add launcher", null));
+        refreshingGameVersions = true;
+        try
+        {
+            LaunchVersions.ItemsSource = choices;
+            LaunchVersions.SelectedItem = choices.FirstOrDefault(p => p.Profile?.Id == selected && p.Profile is not null)
+                ?? choices.FirstOrDefault(p => p.Profile is not null);
+        }
+        finally { refreshingGameVersions = false; }
         UpdateLaunchControls();
     }
 
     private void UpdateLaunchControls()
     {
-        bool selected = LaunchVersions.SelectedItem is GameLaunchProfile;
+        bool selected = SelectedGameVersion is not null;
+        bool empty = store.Settings.GameVersions.Length == 0;
+        AddLauncherButton.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        AddLauncherButton.IsEnabled = !launchBusy && discovery is null;
+        LaunchVersions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         LaunchVersions.IsEnabled = !launchBusy;
-        LaunchGameButton.IsEnabled = ConfigureGameButton.IsEnabled = RemoveGameButton.IsEnabled = selected && !launchBusy;
-        AddGameButton.IsEnabled = !launchBusy && store.Settings.GameVersions.Length < 32;
-        LaunchPath.Text = (LaunchVersions.SelectedItem as GameLaunchProfile)?.Executable ?? "";
+        LaunchActions.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        LaunchGameButton.IsEnabled = ConfigureGameButton.IsEnabled = selected && !launchBusy;
+        GameSavesButton.IsEnabled = selected && !launchBusy && discovery is null;
     }
 
-    private void SelectGameVersion(object sender, SelectionChangedEventArgs args)
+    private async void SelectGameVersion(object sender, SelectionChangedEventArgs args)
     {
-        if (LaunchGameButton is null) return;
+        if (LaunchGameButton is null || refreshingGameVersions) return;
+        if (LaunchVersions.SelectedItem is LauncherChoice { Profile: null })
+        {
+            var previous = args.RemovedItems.OfType<LauncherChoice>().FirstOrDefault()?.Profile;
+            LaunchVersions.IsDropDownOpen = false;
+            RefreshGameVersions(previous?.Id);
+            await ConfigureVersion(null);
+            return;
+        }
         LaunchNotice.Text = "";
         UpdateLaunchControls();
     }
@@ -43,10 +63,39 @@ public sealed partial class MainWindow
         return (await picker.PickSingleFileAsync())?.Path;
     }
 
-    private async void AddGameVersion(object sender, RoutedEventArgs args) => await ConfigureVersion(null);
+    private async void AddLauncher(object sender, RoutedEventArgs args) => await ConfigureVersion(null);
+
+    private async void OpenGameSaves(object sender, RoutedEventArgs args)
+    {
+        if (launchBusy || discovery is not null || SelectedGameVersion is not { } profile) return;
+        using var current = new CancellationTokenSource();
+        discovery = current;
+        launchBusy = true;
+        UpdateLaunchControls();
+        ChangeButton.IsEnabled = EditNav.IsEnabled = false;
+        LaunchNotice.Text = "Looking for saves…";
+        try
+        {
+            if (!await LoadPcSaves(profile.WorkingDirectory, current.Token)) { LaunchNotice.Text = ""; return; }
+            LaunchNotice.Text = Notice.Text = "";
+            Shell.SelectedItem = SavesNav;
+        }
+        catch (OperationCanceledException) { LaunchNotice.Text = "Save search cancelled."; }
+        catch (Exception ex) { LaunchNotice.Text = "The launcher's saves could not be opened. " + ex.Message; }
+        finally
+        {
+            discovery = null;
+            launchBusy = false;
+            ChangeButton.IsEnabled = EditNav.IsEnabled = true;
+            UpdateLaunchControls();
+            UpdateXboxButton();
+            UpdateReview();
+        }
+    }
+
     private async void ConfigureGameVersion(object sender, RoutedEventArgs args)
     {
-        if (LaunchVersions.SelectedItem is GameLaunchProfile profile) await ConfigureVersion(profile);
+        if (SelectedGameVersion is { } profile) await ConfigureVersion(profile);
     }
 
     private async Task ConfigureVersion(GameLaunchProfile? existing)
@@ -89,10 +138,17 @@ public sealed partial class MainWindow
             var dialog = new ContentDialog
             {
                 XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme,
-                Title = existing is null ? "Add game version" : "Configure game version",
+                Title = existing is null ? "Add launcher" : "Configure game version",
                 Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
                 PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
             };
+            bool removeRequested = false;
+            if (existing is not null)
+            {
+                var remove = new Button { Content = "Remove", Margin = new Thickness(0, 16, 0, 0) };
+                remove.Click += (_, _) => { removeRequested = true; dialog.Hide(); };
+                panel.Children.Add(remove);
+            }
             Guid identity = existing?.Id ?? Guid.NewGuid();
             dialog.PrimaryButtonClick += (_, click) =>
             {
@@ -107,7 +163,9 @@ public sealed partial class MainWindow
                 }
                 catch (Exception ex) { click.Cancel = true; error.Text = ex.Message; }
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            var result = await dialog.ShowAsync();
+            if (removeRequested) await RemoveGameVersion(existing!);
+            else if (result == ContentDialogResult.Primary)
             {
                 RefreshGameVersions(identity);
                 LaunchNotice.Text = "Game version saved.";
@@ -117,10 +175,8 @@ public sealed partial class MainWindow
         finally { launchBusy = false; UpdateLaunchControls(); }
     }
 
-    private async void RemoveGameVersion(object sender, RoutedEventArgs args)
+    private async Task RemoveGameVersion(GameLaunchProfile profile)
     {
-        if (launchBusy || LaunchVersions.SelectedItem is not GameLaunchProfile profile) return;
-        launchBusy = true; UpdateLaunchControls();
         try
         {
             var dialog = new ContentDialog
@@ -134,12 +190,11 @@ public sealed partial class MainWindow
             RefreshGameVersions(); LaunchNotice.Text = "";
         }
         catch (Exception ex) { LaunchNotice.Text = "The game version could not be removed. " + ex.Message; }
-        finally { launchBusy = false; UpdateLaunchControls(); }
     }
 
     private void LaunchConfiguredGame(object sender, RoutedEventArgs args)
     {
-        if (launchBusy || discovery is not null || LaunchVersions.SelectedItem is not GameLaunchProfile profile) return;
+        if (launchBusy || discovery is not null || SelectedGameVersion is not { } profile) return;
         try
         {
             using var process = System.Diagnostics.Process.Start(GameLaunch.Prepare(profile));

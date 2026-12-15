@@ -18,6 +18,122 @@ public class SaveEditingTests
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RevealMapWritesEveryRegionAndVisitedFlagWithoutChangingUnrelatedData(bool combined)
+    {
+        var original = PcStoryPackage.Open(File.ReadAllBytes(donor), default);
+        var before = Sections(PcStoryBody.Decode(original.Data, default));
+        var request = combined ? new SaveEditRequest(Balance: 12000, MaxAmmo: true, MaxHealing: true, RevealMap: true) : new SaveEditRequest(RevealMap: true);
+        var edited = original.ApplyEdits(request, default);
+        var after = Sections(PcStoryBody.Decode(edited.Package.Data, default));
+        AssertFullMap(edited.Package);
+        Assert.IsTrue(edited.Changes.Any(c => c.Name == "Map regions revealed"));
+        Assert.IsTrue(edited.Changes.Any(c => c.Name == "Map regions visited"));
+        var allowed = combined ? new uint[] { 0x6ac593ca, 0x0635cbd9, 0xd3f59a5e, 0x9653b39d, 0x6296c122 } : [0x6ac593ca, 0x0635cbd9];
+        foreach (var part in before) if (!allowed.Contains(part.Key)) CollectionAssert.AreEqual(part.Value, after[part.Key]);
+        using var oldMap = JsonDocument.Parse(before[0x6ac593ca]);
+        using var newMap = JsonDocument.Parse(after[0x6ac593ca]);
+        var oldRegions = oldMap.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x6ac593ca").GetProperty("$0x31bfd061").EnumerateArray().ToArray();
+        var newRegions = newMap.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x6ac593ca").GetProperty("$0x31bfd061").EnumerateArray().ToArray();
+        for (int i = 0; i < oldRegions.Length; i++) Assert.IsTrue(JsonElement.DeepEquals(oldRegions[i], newRegions[i]), "Existing map entries and their order must be retained.");
+        if (combined) { Assert.AreEqual(12000L, edited.Package.Summary.Details.CheckingBalance); AssertLoadout(after, true, true); }
+        else Assert.AreEqual(original.Summary, edited.Package.Summary);
+        var again = edited.Package.ApplyEdits(request, default);
+        Assert.AreEqual(0, again.Changes.Count);
+        CollectionAssert.AreEqual(edited.Package.Data, again.Package.Data);
+        CollectionAssert.AreEqual(File.ReadAllBytes(donor), original.Data);
+    }
+
+    [TestMethod]
+    public void MapPreviewCancellationBackupAndCommitUseTheProtectedEditorWorkflow()
+    {
+        using var store = PortableStore.Open(app);
+        byte[] original = File.ReadAllBytes(donor);
+        var preview = store.PreviewEdit(store.ReviewEdit(donor, default), new(RevealMap: true), default);
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(donor));
+        Assert.ThrowsExactly<OperationCanceledException>(() => store.CommitEdit(preview, new(true)));
+        Assert.ThrowsExactly<IOException>(() => store.CommitEdit(preview with { Changes = [] }, default));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(donor));
+        store.CommitEdit(preview, default);
+        AssertFullMap(PcStoryPackage.Open(File.ReadAllBytes(donor), default));
+        string backup = Directory.GetDirectories(Path.Combine(store.DataFolder, "backups")).Single();
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(Path.Combine(backup, "0000.bin")));
+        Assert.ThrowsExactly<IOException>(() => store.CommitEdit(preview, default));
+    }
+
+    [TestMethod]
+    [DataRow("version")]
+    [DataRow("duplicate")]
+    [DataRow("type")]
+    [DataRow("shape")]
+    [DataRow("negative")]
+    public void UnsupportedMapLayoutsAreRejectedBeforeAnySaveWrite(string damage)
+    {
+        var original = PcStoryPackage.Open(File.ReadAllBytes(donor), default);
+        var invalid = AlterSection(original, 0x6ac593ca, json =>
+        {
+            var root = json["$0x7a47cb05"]!["$0x6ac593ca"]!;
+            var rows = root["$0x31bfd061"]!.AsArray();
+            if (damage == "version") root["$0x3521b964"] = 10;
+            if (damage == "duplicate") rows.Add(rows[0]!.DeepClone());
+            if (damage == "type") rows[0]!["$0x9e96c714"] = 3;
+            if (damage == "shape") rows[0]!["unexpected"] = true;
+            if (damage == "negative") rows[0]!["$0xbf2c8a79"] = -1;
+        });
+        File.WriteAllBytes(donor, invalid.Data);
+        using var store = PortableStore.Open(app);
+        var review = store.ReviewEdit(donor, default);
+        Assert.ThrowsExactly<InvalidDataException>(() => store.PreviewEdit(review, new(RevealMap: true), default));
+        CollectionAssert.AreEqual(invalid.Data, File.ReadAllBytes(donor));
+        Assert.IsFalse(Directory.Exists(Path.Combine(store.DataFolder, "backups")));
+    }
+
+    [TestMethod]
+    public void UnknownMapRegionsArePreservedAndBrokenVisitedColumnsRejectTheEdit()
+    {
+        var original = PcStoryPackage.Open(File.ReadAllBytes(donor), default);
+        var unknown = AlterSection(original, 0x6ac593ca, json =>
+            json["$0x7a47cb05"]!["$0x6ac593ca"]!["$0x31bfd061"]!.AsArray().Add(new JsonObject { ["$0xbf2c8a79"] = 0, ["$0x9e96c714"] = 1 }));
+        var edited = unknown.ApplyEdits(new(RevealMap: true), default).Package;
+        using var map = JsonDocument.Parse(Sections(PcStoryBody.Decode(edited.Data, default))[0x6ac593ca]);
+        Assert.AreEqual(890, map.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x6ac593ca").GetProperty("$0x31bfd061").GetArrayLength());
+        var broken = AlterSection(original, 0x0635cbd9, json =>
+        {
+            var group = json["$0x7a47cb05"]!["$0x0635cbd9"]!["$0x77096582"]!;
+            var values = group["$0x450ce2f0"]!;
+            (values is JsonArray a ? a : values["$data"]!.AsArray()).RemoveAt(0);
+        });
+        Assert.ThrowsExactly<InvalidDataException>(() => broken.ApplyEdits(new(RevealMap: true), default));
+    }
+
+    internal static void AssertFullMap(PcStoryPackage package)
+    {
+        var parts = Sections(PcStoryBody.Decode(package.Data, default));
+        using var fog = JsonDocument.Parse(parts[0x6ac593ca]);
+        var entries = fog.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x6ac593ca").GetProperty("$0x31bfd061").EnumerateArray().ToArray();
+        Assert.AreEqual(889, entries.Length);
+        Assert.AreEqual(889, entries.Select(e => e.GetProperty("$0xbf2c8a79").GetUInt32()).Distinct().Count());
+        Assert.AreEqual(52, entries.Count(e => e.GetProperty("$0x9e96c714").GetInt32() == 2));
+        using var stats = JsonDocument.Parse(parts[0x0635cbd9]);
+        var root = stats.RootElement.GetProperty("$0x7a47cb05").GetProperty("$0x0635cbd9");
+        JsonElement[] Array(JsonElement node) => node.ValueKind == JsonValueKind.Array ? node.EnumerateArray().ToArray()
+            : node.TryGetProperty("$data", out var data) ? data.EnumerateArray().ToArray() : [];
+        uint Code(JsonElement node) => unchecked((uint)node.GetInt64());
+        var bases = Array(root.GetProperty("$0x50983a95")); var owners = Array(root.GetProperty("$0xe93457ea"));
+        int visited = 0;
+        foreach (string group in new[] { "$0x77096582", "$0x21b27639" })
+        {
+            if (!root.TryGetProperty(group, out var g)) continue;
+            var names = Array(g.GetProperty("$0x92f37a48")); var who = Array(g.GetProperty("$0x46be9d78")); var values = Array(g.GetProperty("$0x450ce2f0"));
+            for (int i = 0; i < values.Length; i++)
+                if (Code(bases[names[i].GetInt32()]) == 0x0f4a0603 && Code(owners[who[i].GetInt32()]) == 1532948478)
+                { Assert.IsTrue(values[i].GetBoolean()); visited++; }
+        }
+        Assert.AreEqual(52, visited);
+    }
+
+    [TestMethod]
     [DataRow(true, false)]
     [DataRow(false, true)]
     [DataRow(true, true)]
@@ -40,6 +156,18 @@ public class SaveEditingTests
     }
 
     [TestMethod]
+    public void SaveDateUpdateRebuildsBothHeadersAndIntegrityWithoutChangingTheStory()
+    {
+        var original = PcStoryPackage.Open(File.ReadAllBytes(donor), default);
+        var instant = new DateTimeOffset(2026, 12, 15, 18, 23, 45, TimeSpan.FromHours(2)).AddMilliseconds(987);
+        var updated = original.WithSavedAt(instant, default);
+        Assert.AreEqual(original.Summary with { Header = original.Summary.Header with { SavedAtUtc = DateTimeOffset.FromUnixTimeSeconds(instant.ToUnixTimeSeconds()) } }, updated.Summary);
+        CollectionAssert.AreEqual(PcStoryBody.Decode(original.Data, default), PcStoryBody.Decode(updated.Data, default));
+        Assert.AreEqual(instant.ToUnixTimeSeconds(), BinaryPrimitives.ReadInt64LittleEndian(updated.Companion.AsSpan(16, 8)));
+        CollectionAssert.AreEqual(original.Data, File.ReadAllBytes(donor));
+    }
+
+    [TestMethod]
     public void CheckboxPreviewIsReadOnlyAndAllSelectedChangesCommitWithBackup()
     {
         using var store = PortableStore.Open(app);
@@ -53,8 +181,11 @@ public class SaveEditingTests
         Assert.ThrowsExactly<OperationCanceledException>(() => store.CommitEdit(preview, new(true)));
         Assert.ThrowsExactly<IOException>(() => store.CommitEdit(preview with { Changes = [] }, default));
         CollectionAssert.AreEqual(original, File.ReadAllBytes(donor));
+        long earliest = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         store.CommitEdit(preview, default);
         var edited = PcStoryPackage.Open(File.ReadAllBytes(donor), default);
+        Assert.IsTrue(edited.Summary.Header.SavedAtUtc!.Value.ToUnixTimeSeconds() >= earliest);
+        Assert.IsTrue(edited.Summary.Header.SavedAtUtc!.Value.ToUnixTimeSeconds() <= DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         Assert.AreEqual(12000L, edited.Summary.Details.CheckingBalance);
         AssertLoadout(Sections(PcStoryBody.Decode(edited.Data, default)), true, true);
         string backup = Directory.GetDirectories(Path.Combine(store.DataFolder, "backups")).Single();
@@ -134,10 +265,13 @@ public class SaveEditingTests
     }
 
     private static PcStoryPackage AlterInventory(PcStoryPackage package, Action<JsonObject> edit)
+        => AlterSection(package, 0xd3f59a5e, edit);
+
+    internal static PcStoryPackage AlterSection(PcStoryPackage package, uint tag, Action<JsonObject> edit)
     {
         byte[] decoded = PcStoryBody.Decode(package.Data, default);
         int count = BinaryPrimitives.ReadInt32LittleEndian(decoded.AsSpan(8)) + BinaryPrimitives.ReadInt32LittleEndian(decoded.AsSpan(12));
-        int entry = Enumerable.Range(0, count).Select(i => 16 + 20 * i).Single(e => BinaryPrimitives.ReadUInt32LittleEndian(decoded.AsSpan(e)) == 0xd3f59a5e);
+        int entry = Enumerable.Range(0, count).Select(i => 16 + 20 * i).Single(e => BinaryPrimitives.ReadUInt32LittleEndian(decoded.AsSpan(e)) == tag);
         int offset = BinaryPrimitives.ReadInt32LittleEndian(decoded.AsSpan(entry + 12));
         int size = BinaryPrimitives.ReadInt32LittleEndian(decoded.AsSpan(entry + 16));
         var json = JsonNode.Parse(decoded.AsSpan(offset, size))!.AsObject();
@@ -363,6 +497,7 @@ public class SaveEditingTests
         Assert.AreEqual(review.Current, picked.Current);
         Assert.AreEqual(review.InputHash, picked.InputHash);
         Assert.ThrowsExactly<InvalidDataException>(() => store.ReviewEdit(profile, profile.Slots[2], default));
+        long editedAfter = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         store.CommitEdit(review, 12345, default);
         Assert.IsTrue(originals.All(p => Hash(File.ReadAllBytes(p.Key)) == p.Value));
         var fresh = reader.Discover(target, default).Single();
@@ -370,6 +505,7 @@ public class SaveEditingTests
         Assert.AreNotEqual(slot.Fingerprint, fresh.Slots[1].Fingerprint);
         var package = PcStoryPackage.Open(File.ReadAllBytes(Path.Combine(fresh.Slots[1].RevisionPaths.Single(), "0")), default);
         Assert.AreEqual(12345L, package.Summary.Details.CheckingBalance);
+        Assert.IsTrue(package.Summary.Header.SavedAtUtc!.Value.ToUnixTimeSeconds() >= editedAfter);
         CollectionAssert.AreEqual(package.Companion, File.ReadAllBytes(Path.Combine(fresh.Slots[1].RevisionPaths.Single(), "1")));
         Assert.ThrowsExactly<IOException>(() => store.CommitEdit(picked, 888, default));
         Assert.ThrowsExactly<InvalidDataException>(() => store.ReviewEdit(review.InputPath, default));
@@ -391,7 +527,7 @@ public class SaveEditingTests
         Assert.AreEqual(3, Directory.GetDirectories(Path.Combine(store.DataFolder, "backups")).Length);
     }
 
-    private static Dictionary<uint, byte[]> Sections(byte[] data)
+    internal static Dictionary<uint, byte[]> Sections(byte[] data)
     {
         int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8)) + BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(12));
         var result = new Dictionary<uint, byte[]>();

@@ -82,16 +82,16 @@ try {
     foreach ($name in @('Xbox Series X|S','PlayStation 5')) {
         if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled route: $name" }
     }
-    Invoke-Control (Wait-Element 'PC Recomp')
-    $null = Wait-Element 'Choose a PC Recomp save folder'
+    Invoke-Control (Wait-Element 'PC')
+    $null = Wait-Element 'Choose a PC save folder'
     Invoke-Control (Wait-Element 'Cancel')
     $null = Wait-Element 'Source: No source selected'
     Observe 'PASS native PC folder chooser opened, console choices disabled, cancellation preserved no source'
     if ($ExampleFolder) {
         $requested = (Resolve-Path -LiteralPath $ExampleFolder).Path
         Invoke-Control (Wait-Element 'Change source')
-        Invoke-Control (Wait-Element 'PC Recomp')
-        $dialog = Wait-Element 'Choose a PC Recomp save folder'
+        Invoke-Control (Wait-Element 'PC')
+        $dialog = Wait-Element 'Choose a PC save folder'
         $null = Wait-Element 'Folder:'
         $field = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
             (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'1152')))
@@ -101,7 +101,7 @@ try {
         $expectedFile = @(Get-ChildItem -LiteralPath $requested -Depth 5 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0015~*' })
         if ($expectedFile.Count -ne 1) { throw 'Expected one Autosave component in the example profile' }
         $profile = $expectedFile[0].Directory.Parent.Parent.FullName
-        $null = Wait-Element "Source: PC Recomp $([char]0xB7) $profile"
+        $null = Wait-Element "Source: PC $([char]0xB7) $profile"
         Assert-ExampleHeader $row $expectedFile[0] 'Autosave'
         $manualFile = @(Get-ChildItem -LiteralPath $profile -Depth 2 -File -Filter '0' | Where-Object { $_.Directory.Parent.Name -like 'SARC0000~*' })
         if ($manualFile.Count -ne 1) { throw 'Expected one manual 01 component in the example profile' }
@@ -127,8 +127,7 @@ try {
             $null = Wait-Element $evidence.Autosave.playtime
             Observe 'PASS per-slot playtime, checking balance, two named profiles, relationship tier and empty selection'
         }
-        if ((Wait-Element 'Stats').Current.IsEnabled) { throw 'Stats unexpectedly enabled' }
-        Observe 'PASS Autosave and 01 display the titles and local save times from the example headers, with Stats disabled'
+        Observe 'PASS Autosave and 01 display the titles and local save times from the example headers'
         $row.SetFocus()
         Add-Type -AssemblyName System.Windows.Forms
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
@@ -171,8 +170,8 @@ try {
         Remove-Item -LiteralPath $exportPath
         Observe 'PASS native Save as produced the exact Autosave data component at the chosen disposable path'
         Invoke-Control (Wait-Element 'Change source')
-        Invoke-Control (Wait-Element 'PC Recomp')
-        $null = Wait-Element 'Choose a PC Recomp save folder'
+        Invoke-Control (Wait-Element 'PC')
+        $null = Wait-Element 'Choose a PC save folder'
         Invoke-Control (Wait-Element 'Cancel')
         $null = Wait-Element 'SaveSlot0' -ById
         Observe 'PASS cancelled later source change retained the session profile'

@@ -17,7 +17,7 @@ public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, Sa
         if (data.Length is < 416 or > 16 * 1024 * 1024 || !data.AsSpan(0, 4).SequenceEqual("ASAV"u8) ||
             Word(data, 4) != 2 || Word(data, 8) != 1 || Word(data, 12) != 3 || Word(data, 16) != 0x180 ||
             Word(data, 20) != HeaderSize || Word(data, 360) != data.Length || Word(data, 348) > 15)
-            throw new InvalidDataException("Choose a complete PC Recomp story save.");
+            throw new InvalidDataException("Choose a complete PC story save.");
         int index = (int)Word(data, 348);
         string name = $"SARC{index:0000}";
         if (!data.AsSpan(296, 8).SequenceEqual(Encoding.ASCII.GetBytes(name)) ||
@@ -83,6 +83,21 @@ public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, Sa
 
     public long CheckingMaximum(CancellationToken token) => StorySections.Checking(PcStoryBody.Decode(Data, token), null, token).Maximum;
 
+    public PcStoryPackage WithSavedAt(DateTimeOffset savedAt, CancellationToken token)
+    {
+        long seconds = savedAt.ToUnixTimeSeconds();
+        if (seconds <= 0) throw new ArgumentOutOfRangeException(nameof(savedAt));
+        var verified = Open(Data, token);
+        var copy = (byte[])verified.Data.Clone();
+        BinaryPrimitives.WriteInt64LittleEndian(copy.AsSpan(32, 8), seconds);
+        Put(copy, 352, HeaderChecksum(copy, token));
+        StoryIntegrity.Trailer(copy.AsSpan(..^32), token).CopyTo(copy.AsSpan(^32));
+        var result = Open(copy, token);
+        var expected = verified.Summary with { Header = verified.Summary.Header with { SavedAtUtc = DateTimeOffset.FromUnixTimeSeconds(seconds) } };
+        if (result.Summary != expected) throw new InvalidDataException("Updating the save date changed an unrelated save summary.");
+        return result;
+    }
+
     public (PcStoryPackage Package, IReadOnlyList<SaveEditChange> Changes) ApplyEdits(SaveEditRequest request, CancellationToken token)
     {
         var current = Open(Data, token);
@@ -101,6 +116,34 @@ public sealed record PcStoryPackage(byte[] Data, byte[] Companion, int Index, Sa
             {
                 var edited = Open(PcStoryBody.Encode(current.Data, next, token), token);
                 if (edited.Summary != current.Summary) throw new InvalidDataException("A loadout edit changed an unrelated save summary.");
+                current = edited;
+            }
+        }
+        if (request.RevealMap)
+        {
+            var decoded = PcStoryBody.Decode(current.Data, token);
+            var next = StorySections.RevealMap(decoded, changes, token);
+            if (!next.AsSpan().SequenceEqual(decoded))
+            {
+                var edited = Open(PcStoryBody.Encode(current.Data, next, token), token);
+                if (edited.Summary != current.Summary) throw new InvalidDataException("A map edit changed an unrelated save summary.");
+                current = edited;
+            }
+        }
+        if (request.ResetIllegalOperations)
+        {
+            var decoded = PcStoryBody.Decode(current.Data, token);
+            var next = StorySections.ResetIllegalOperations(decoded, changes, token);
+            float completion = StorySections.IllegalOperationsCompletion(next, token);
+            bool completionChanged = current.Summary.Header.CompletionPercent != completion;
+            if (!next.AsSpan().SequenceEqual(decoded) || completionChanged)
+            {
+                var headerSource = (byte[])current.Data.Clone();
+                Put(headerSource, 344, BitConverter.SingleToUInt32Bits(completion));
+                var edited = Open(PcStoryBody.Encode(headerSource, next, token), token);
+                if (edited.Summary != (current.Summary with { Header = current.Summary.Header with { CompletionPercent = completion } }))
+                    throw new InvalidDataException("An operation reset changed an unrelated save summary.");
+                if (completionChanged) changes.Add(new("Overall completion", $"{current.Summary.Header.CompletionPercent:0.##}%", $"{completion:0.##}%"));
                 current = edited;
             }
         }

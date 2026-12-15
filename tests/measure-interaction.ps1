@@ -37,9 +37,9 @@ try {
         $invoke = $change.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $invoke.Invoke()
-        $feedback = Observe-EnabledControl 'PC Recomp' $watch
-        Invoke-Control (Wait-Element 'PC Recomp')
-        $null = Wait-Element 'Choose a PC Recomp save folder'
+        $feedback = Observe-EnabledControl 'PC' $watch
+        Invoke-Control (Wait-Element 'PC')
+        $null = Wait-Element 'Choose a PC save folder'
         $cancel = (Wait-Element 'Cancel').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $watch.Restart()
         $cancel.Invoke()

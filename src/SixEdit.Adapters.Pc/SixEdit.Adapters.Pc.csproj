@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="MapRegions.json" />
+    <EmbeddedResource Include="IllegalOperations.json" />
     <InternalsVisibleTo Include="SixEdit.Tests" />
     <ProjectReference Include="../SixEdit.Application/SixEdit.Application.csproj" />
   </ItemGroup>

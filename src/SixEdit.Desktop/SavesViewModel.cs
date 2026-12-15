@@ -14,7 +14,7 @@ public sealed class SavesViewModel(SaveSession session, OriginalExport export, I
     public bool IsXbox => session.SelectedFolder is string folder && xbox.IsXboxFolder(folder);
     public bool CanSendXbox => IsXbox && xbox.HasXboxEdits(session.SelectedFolder!);
     public string XboxAccountName => IsXbox ? xbox.XboxAccountName(session.SelectedFolder!) : "";
-    public string Source => IsXbox ? xbox.XboxSourceName(session.SelectedFolder!) : session.Current is { } profile ? $"Source: PC Recomp · {profile.Folder}" : "Source: No source selected";
+    public string Source => IsXbox ? xbox.XboxSourceName(session.SelectedFolder!) : session.Current is { } profile ? $"Source: PC · {profile.Folder}" : "Source: No source selected";
     public async Task<XboxAccount> ConnectXbox(CancellationToken token)
     {
         await DisposeAsync();

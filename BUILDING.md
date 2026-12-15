@@ -29,6 +29,8 @@ Some integration tests require private save fixtures and skip when those fixture
 
 `SIXEDIT_RUNTIME_FOLDER` optionally points to a built support folder containing the app and bootstrap DLL for a real, noninteractive runtime-resolution test on a machine with the prerequisites installed. The dependency-prompt unit tests use fake probes and never open a browser or installer.
 
+`SIXEDIT_OPERATIONS_BEFORE` and `SIXEDIT_OPERATIONS_AFTER` optionally point to frozen copies of the owner's same-playthrough illegal-operation discovery pair. Operation reset tests check cleared locations, unknown/uncollected valuables, expiry of recovery timers, completion counters, unchanged possessions and unrelated sections, original backup hashes, idempotence and simulated Xbox transfer. The experimental reset registers missing operations with an empty task list and never borrows tasks from another location. Existing task identities are retained with progress reset. Operation completion contributes three percentage points to overall completion; the cached total and save header are updated together. In-game raid and valuable regeneration behaviour still requires owner testing.
+
 ## Local settings
 
 The ignored `.artifacts-root` file can contain a path to an external build/cache directory. The ignored `.release-root` file can contain the default release destination; an explicit `-Destination` overrides it. Relative paths resolve from the source folder. Neither file is required in a fresh clone. `scripts/build-to-folder.ps1 -Check` prints the resolved destination without building or changing files.

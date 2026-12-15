@@ -1,0 +1,279 @@
+{
+    "credit":  "Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)",
+    "source":  "https://github.com/NotHGM/save-garage/blob/d0767100bb1b1a8817f36f81c9ddcfd7abe74407/engine/gangs.py",
+    "operations":  [
+                       {
+                           "owner":  "frontcriminalexoticanimals",
+                           "name":  "Exotic Animals Front",
+                           "gang":  "criminal",
+                           "front":  true,
+                           "order":  27
+                       },
+                       {
+                           "owner":  "compoundguardiabrothersdistributioncenter",
+                           "name":  "Saber Shipping Facility",
+                           "gang":  "guardiabrothers",
+                           "front":  false,
+                           "order":  26
+                       },
+                       {
+                           "owner":  "compoundcriminalindustrialweedgrow",
+                           "name":  "Industrial Weed Grow",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  29
+                       },
+                       {
+                           "owner":  "compoundcriminalgraffitilab",
+                           "name":  "Mill Station Radar Base",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  28
+                       },
+                       {
+                           "owner":  "compoundguardiabrothersstagingpoint",
+                           "name":  "Casa Guardia",
+                           "gang":  "guardiabrothers",
+                           "front":  false,
+                           "order":  25
+                       },
+                       {
+                           "owner":  "compoundpttyhouselockup",
+                           "name":  "Southside Trap House",
+                           "gang":  "ptty",
+                           "front":  false,
+                           "order":  22
+                       },
+                       {
+                           "owner":  "compoundsan4santowerblock",
+                           "name":  "Parlor Apartments",
+                           "gang":  "san4san",
+                           "front":  false,
+                           "order":  21
+                       },
+                       {
+                           "owner":  "compoundguardiabrothersboatyard",
+                           "name":  "Saber Shipping Yard",
+                           "gang":  "guardiabrothers",
+                           "front":  false,
+                           "order":  24
+                       },
+                       {
+                           "owner":  "compoundpttyabandonedcommunitycenter",
+                           "name":  "Kamar Devon Community Center",
+                           "gang":  "ptty",
+                           "front":  false,
+                           "order":  23
+                       },
+                       {
+                           "owner":  "compoundcriminalvehiclechopshop",
+                           "name":  "Slator Towing Inc",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  30
+                       },
+                       {
+                           "owner":  "compoundcriminalmushroomgrow",
+                           "name":  "Walker Farm",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  37
+                       },
+                       {
+                           "owner":  "frontcriminalgasstationmeth",
+                           "name":  "Gas Station Meth Front",
+                           "gang":  "criminal",
+                           "front":  true,
+                           "order":  36
+                       },
+                       {
+                           "owner":  "compoundcriminalnarcoboatrunner",
+                           "name":  "Carter Mining Boathouse",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  39
+                       },
+                       {
+                           "owner":  "0x7fc09fac",
+                           "name":  "Backroom Weed Front",
+                           "gang":  "criminal",
+                           "front":  true,
+                           "order":  38
+                       },
+                       {
+                           "owner":  "compoundcriminaldrugkingpin",
+                           "name":  "Vespucci Mansion",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  35
+                       },
+                       {
+                           "owner":  "frontcriminalcigarimport",
+                           "name":  "Cigar Import Front",
+                           "gang":  "criminal",
+                           "front":  true,
+                           "order":  32
+                       },
+                       {
+                           "owner":  "compoundcriminalweaponsexport",
+                           "name":  "Leonida Carrier Warehouse",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  31
+                       },
+                       {
+                           "owner":  "compoundcriminalecstasygarage",
+                           "name":  "Ocean Beach Lab",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  34
+                       },
+                       {
+                           "owner":  "compoundcriminalcartheftring",
+                           "name":  "Chatfield Storage \u0026 Logistics",
+                           "gang":  "criminal",
+                           "front":  false,
+                           "order":  33
+                       },
+                       {
+                           "owner":  "compoundsan4sanimportgarage",
+                           "name":  "JanJak\u0027s Garage",
+                           "gang":  "san4san",
+                           "front":  false,
+                           "order":  20
+                       },
+                       {
+                           "owner":  "compoundkoltandassociatesdocks",
+                           "name":  "Brooks Boatworks",
+                           "gang":  "koltandassociates",
+                           "front":  false,
+                           "order":  7
+                       },
+                       {
+                           "owner":  "compoundkoltabandonedhotel",
+                           "name":  "La Cascara Motel",
+                           "gang":  "koltandassociates",
+                           "front":  false,
+                           "order":  6
+                       },
+                       {
+                           "owner":  "compoundm7junkyard",
+                           "name":  "M7 Compound",
+                           "gang":  "m7",
+                           "front":  false,
+                           "order":  9
+                       },
+                       {
+                           "owner":  "compoundkoltstashhouse",
+                           "name":  "Stash House",
+                           "gang":  "koltandassociates",
+                           "front":  false,
+                           "order":  8
+                       },
+                       {
+                           "owner":  "compoundkoltworkvangarage",
+                           "name":  "June Warehouse",
+                           "gang":  "koltandassociates",
+                           "front":  false,
+                           "order":  5
+                       },
+                       {
+                           "owner":  "compoundkingfishersbreedingcamp",
+                           "name":  "Sunrise RV Park",
+                           "gang":  "kingfishers",
+                           "front":  false,
+                           "order":  2
+                       },
+                       {
+                           "owner":  "compoundkingfishersfishingshacks",
+                           "name":  "Fishing Shacks",
+                           "gang":  "kingfishers",
+                           "front":  false,
+                           "order":  1
+                       },
+                       {
+                           "owner":  "compoundkoltbowlingalley",
+                           "name":  "Kingpin Bowling",
+                           "gang":  "koltandassociates",
+                           "front":  false,
+                           "order":  4
+                       },
+                       {
+                           "owner":  "compoundkingfishersseedymotel",
+                           "name":  "Manatee Motel",
+                           "gang":  "kingfishers",
+                           "front":  false,
+                           "order":  3
+                       },
+                       {
+                           "owner":  "compoundm7weedgrow",
+                           "name":  "Weed Grow",
+                           "gang":  "m7",
+                           "front":  false,
+                           "order":  10
+                       },
+                       {
+                           "owner":  "compoundsan4sanrecordingstudio",
+                           "name":  "Sound4Sound Studio",
+                           "gang":  "san4san",
+                           "front":  false,
+                           "order":  17
+                       },
+                       {
+                           "owner":  "compoundfinalchapterclubhouse",
+                           "name":  "Irons Building Supply",
+                           "gang":  "finalchapter",
+                           "front":  false,
+                           "order":  16
+                       },
+                       {
+                           "owner":  "frontsan4sanrareshoes",
+                           "name":  "Illegal Sneaker Trade",
+                           "gang":  "san4san",
+                           "front":  true,
+                           "order":  19
+                       },
+                       {
+                           "owner":  "compoundsan4sandrughouse",
+                           "name":  "La Perle Trap House",
+                           "gang":  "san4san",
+                           "front":  false,
+                           "order":  18
+                       },
+                       {
+                           "owner":  "compoundfinalchaptercarwash",
+                           "name":  "Hog Stars Garage",
+                           "gang":  "finalchapter",
+                           "front":  false,
+                           "order":  15
+                       },
+                       {
+                           "owner":  "compoundlapolillanegrasafehouse",
+                           "name":  "Watson Bay Safehouse",
+                           "gang":  "lapolillanegra",
+                           "front":  false,
+                           "order":  12
+                       },
+                       {
+                           "owner":  "compoundlapolillanegrafishwarehouse",
+                           "name":  "Palmer Fishing Warehouse",
+                           "gang":  "lapolillanegra",
+                           "front":  false,
+                           "order":  11
+                       },
+                       {
+                           "owner":  "frontfinalchapterbikerbar",
+                           "name":  "Biker Hideout",
+                           "gang":  "finalchapter",
+                           "front":  true,
+                           "order":  14
+                       },
+                       {
+                           "owner":  "compoundfinalchaptermethfacility",
+                           "name":  "Farm Fix Meth Lab",
+                           "gang":  "finalchapter",
+                           "front":  false,
+                           "order":  13
+                       }
+                   ]
+}

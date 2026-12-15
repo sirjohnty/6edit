@@ -116,16 +116,12 @@ public sealed partial class MainWindow : Window
         ChangeButton.IsEnabled = false;
         try
         {
-            var picker = new FolderPicker(AppWindow.Id) { Title = "Choose a PC Recomp save folder" };
+            var picker = new FolderPicker(AppWindow.Id) { Title = "Choose a PC save folder" };
             if (store.Settings.LastPcPickerFolder is { } hint && Directory.Exists(hint)) picker.SuggestedStartFolder = hint;
             var result = await picker.PickSingleFolderAsync();
             if (result is null) return;
             Notice.Text = "Reading the selected folder…";
-            if (!await Model.ChangeSourceAsync(result.Path, ChooseProfile, current.Token)) { Notice.Text = ""; return; }
-            SlotWidth.Width = MeasureColumn(Model.Rows.Select(r => r.Label).Append("Slot"));
-            DateWidth.Width = MeasureColumn(Model.Rows.Select(r => r.DateSaved).Append("Date saved"));
-            Workspace.Visibility = Visibility.Visible;
-            Slots.SelectedIndex = 0;
+            if (!await LoadPcSaves(result.Path, current.Token)) { Notice.Text = ""; return; }
             Notice.Text = "";
             try { store.Save(store.Settings with { LastPcPickerFolder = result.Path }); }
             catch (Exception ex) { Notice.Text = "The folder hint could not be saved. " + ex.Message; }
@@ -133,6 +129,16 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) { Notice.Text = "Folder reading cancelled."; }
         catch (Exception ex) { Notice.Text = ex.Message; }
         finally { discovery = null; ChangeButton.IsEnabled = true; UpdateXboxButton(); ChangeButton.Focus(FocusState.Programmatic); }
+    }
+
+    private async Task<bool> LoadPcSaves(string folder, CancellationToken token)
+    {
+        if (!await Model.ChangeSourceAsync(folder, ChooseProfile, token)) return false;
+        SlotWidth.Width = MeasureColumn(Model.Rows.Select(r => r.Label).Append("Slot"));
+        DateWidth.Width = MeasureColumn(Model.Rows.Select(r => r.DateSaved).Append("Date saved"));
+        Workspace.Visibility = Visibility.Visible;
+        Slots.SelectedIndex = 0;
+        return true;
     }
 
     private async Task<SaveProfile?> ChooseProfile(IReadOnlyList<SaveProfile> profiles)

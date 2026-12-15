@@ -50,6 +50,8 @@ public sealed partial class MainWindow
             }
             var maxAmmo = Option("Max Ammo", "Maxes out ammo for all guns and equips an undamaged body armour");
             var maxHealing = Option("Max Healing", "Gives the player 5 Zombix and 3 Adrenaline");
+            var revealMap = Option("Reveal Map", "Reveals the entire map and marks its regions as visited");
+            var operations = Option("Reset all illegal operations", "Experimental: resets every illegal operation, including cleared locations, for another raid. Resets key valuables, visit history and operation completion while keeping map markers visible. Previously collected items and money are kept.");
             Option("Remove Heat", "Remove any areas of heat currently on the map", enabled: false);
             content.Children.Add(validation);
             var editor = new ContentDialog
@@ -63,13 +65,15 @@ public sealed partial class MainWindow
                 bool valid = !amount.IsEnabled || long.TryParse(amount.Text, System.Globalization.NumberStyles.Integer,
                     System.Globalization.CultureInfo.CurrentCulture, out long value) && value >= 0 && value <= review.MaximumBalance;
                 bool balanceChanged = amount.IsEnabled && long.TryParse(amount.Text, out long entered) && entered != current;
-                bool changed = balanceChanged || maxAmmo.IsChecked == true || maxHealing.IsChecked == true;
+                bool changed = balanceChanged || maxAmmo.IsChecked == true || maxHealing.IsChecked == true || revealMap.IsChecked == true || operations.IsChecked == true;
                 editor.IsPrimaryButtonEnabled = valid && changed;
                 validation.Text = !valid ? $"Enter a whole-dollar balance from $0 to {FormatBalance(review.MaximumBalance)}." : !changed ? "No values changed." : "";
             }
             amount.TextChanged += (_, _) => Validate();
             maxAmmo.Checked += (_, _) => Validate(); maxAmmo.Unchecked += (_, _) => Validate();
             maxHealing.Checked += (_, _) => Validate(); maxHealing.Unchecked += (_, _) => Validate();
+            revealMap.Checked += (_, _) => Validate(); revealMap.Unchecked += (_, _) => Validate();
+            operations.Checked += (_, _) => Validate(); operations.Unchecked += (_, _) => Validate();
             editor.PrimaryButtonClick += (_, e) =>
             {
                 Validate();
@@ -82,7 +86,7 @@ public sealed partial class MainWindow
             task.Token.ThrowIfCancellationRequested();
             long? next = amount.IsEnabled ? long.Parse(amount.Text, System.Globalization.CultureInfo.CurrentCulture) : null;
             Notice.Text = "Preparing the changes for review…";
-            var preview = await Model.PreviewEdit(review, new(next != current ? next : null, maxAmmo.IsChecked == true, maxHealing.IsChecked == true), task.Token);
+            var preview = await Model.PreviewEdit(review, new(next != current ? next : null, maxAmmo.IsChecked == true, maxHealing.IsChecked == true, revealMap.IsChecked == true, operations.IsChecked == true), task.Token);
             Notice.Text = "";
 
             var comparison = new StackPanel { Spacing = 8 };

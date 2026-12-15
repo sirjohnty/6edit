@@ -100,16 +100,14 @@
                 <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}"
                     AutomationProperties.HeadingLevel="Level1"/>
                 <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" MaxWidth="680" HorizontalAlignment="Left">
-                    <TextBlock x:Name="LaunchEmpty" Text="Add a game version to get started." TextWrapping="Wrap"/>
-                    <ComboBox x:Name="LaunchVersions" Header="Game version" DisplayMemberPath="Name"
+                    <Button x:Name="AddLauncherButton" Content="Add launcher" Click="AddLauncher" Visibility="Collapsed"/>
+                    <ComboBox x:Name="LaunchVersions" Header="Select launcher" DisplayMemberPath="Name" PlaceholderText="Select a launcher"
                         HorizontalAlignment="Left" Width="280" SelectionChanged="SelectGameVersion"/>
-                    <TextBlock x:Name="LaunchPath" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel x:Name="LaunchActions" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                         <Button x:Name="LaunchGameButton" Content="Launch" Click="LaunchConfiguredGame" IsEnabled="False"/>
+                        <Button x:Name="GameSavesButton" Content="Saves" Click="OpenGameSaves" IsEnabled="False"/>
                         <Button x:Name="ConfigureGameButton" Content="Configure" Click="ConfigureGameVersion" IsEnabled="False"/>
-                        <Button x:Name="RemoveGameButton" Content="Remove" Click="RemoveGameVersion" IsEnabled="False"/>
                     </StackPanel>
-                    <Button x:Name="AddGameButton" Content="Add version" Click="AddGameVersion"/>
                     <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SavesPage" Spacing="16">
@@ -118,7 +116,7 @@
                         <Button x:Name="ChangeButton" Content="Change source">
                             <Button.Flyout>
                                 <MenuFlyout>
-                                    <MenuFlyoutItem Text="PC Recomp" Click="PickFolder"/>
+                                    <MenuFlyoutItem Text="PC" Click="PickFolder"/>
                                     <MenuFlyoutItem Text="Xbox Series X|S" Click="PickXbox"/>
                                     <MenuFlyoutItem Text="PlayStation 5" IsEnabled="False"/>
                                 </MenuFlyout>
@@ -191,7 +189,6 @@
                                         <TextBlock x:Name="LuciaValue" TextWrapping="Wrap"/></StackPanel>
                                     <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4"><TextBlock Text="Relationship Status" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/><TextBlock x:Name="RelationshipValue" TextWrapping="Wrap"/></StackPanel>
                                 </Grid>
-                                <Button Content="Stats" IsEnabled="False"/>
                             </StackPanel>
                         </Border>
                     </Grid>

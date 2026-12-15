@@ -92,7 +92,9 @@ public sealed partial class PortableStore : ISaveEditing
         if (package.Summary != review.Current) throw new IOException("The reviewed save summary changed.");
         var result = package.ApplyEdits(preview.Request, token);
         if (result.Changes.Count == 0 || !result.Changes.SequenceEqual(preview.Changes)) throw new IOException("The edited values differ from the reviewed changes. Open the editor again.");
-        var edited = result.Package;
+        // Stamp only a confirmed edit, after the deterministic preview has been
+        // rechecked. Companion/provider metadata is rebuilt from this header.
+        var edited = result.Package.WithSavedAt(DateTimeOffset.UtcNow, token);
         if (review.Slot is { } slot)
         {
             if (slot.InputPath != review.InputPath || slot.InputHash != review.InputHash || slot.Current != review.Current ||

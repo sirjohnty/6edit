@@ -3,7 +3,7 @@ using SixEdit.Core;
 namespace SixEdit.Application;
 
 public sealed record SaveEditReview(string InputPath, string InputHash, SaveSummary Current, ReplacementReview? Slot = null, long MaximumBalance = 0);
-public sealed record SaveEditRequest(long? Balance = null, bool MaxAmmo = false, bool MaxHealing = false);
+public sealed record SaveEditRequest(long? Balance = null, bool MaxAmmo = false, bool MaxHealing = false, bool RevealMap = false, bool ResetIllegalOperations = false);
 public sealed record SaveEditChange(string Name, string Before, string After);
 public sealed record SaveEditPreview(SaveEditReview Review, SaveEditRequest Request, IReadOnlyList<SaveEditChange> Changes);
 

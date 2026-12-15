@@ -53,8 +53,8 @@ try {
                 $null = Wait-Element 'Change source'
                 $startupMs = $watch.ElapsedMilliseconds
                 Invoke-Control (Wait-Element 'Change source')
-                Invoke-Control (Wait-Element 'PC Recomp')
-                $dialog = Wait-Element 'Choose a PC Recomp save folder'
+                Invoke-Control (Wait-Element 'PC')
+                $dialog = Wait-Element 'Choose a PC save folder'
                 $null = Wait-Element 'Folder:'
                 $field = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
                     (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'1152')))

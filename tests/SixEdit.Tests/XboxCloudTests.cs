@@ -47,11 +47,47 @@ public class XboxCloudTests
         string folder = await store.ImportXboxAsync(cloud, null, default);
         return (folder, reader.Discover(folder, default).Single());
     }
+
+    [TestMethod]
+    public async Task RevealMapUsesTheXboxLocalRevisionAndVerifiedUploadWorkflow()
+    {
+        var (folder, profile) = await Import();
+        var original = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(p => p, p => Sha(File.ReadAllBytes(p)));
+        var preview = store.PreviewEdit(store.ReviewEdit(profile, profile.Slots[1], default), new(RevealMap: true), default);
+        long editedAfter = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        store.CommitEdit(preview, default);
+        Assert.AreEqual(0, cloud.UpdateOrder.Count);
+        Assert.IsTrue(original.All(p => Sha(File.ReadAllBytes(p.Key)) == p.Value));
+        var fresh = reader.Discover(folder, default).Single();
+        Assert.AreEqual(profile.Slots[0].Fingerprint, fresh.Slots[0].Fingerprint);
+        Assert.AreNotEqual(profile.Slots[1].Fingerprint, fresh.Slots[1].Fingerprint);
+        Assert.AreEqual(1, await store.SendXboxAsync(folder, cloud, null, default));
+        SaveEditingTests.AssertFullMap(PcStoryPackage.Open(cloud.Get("SARC0000,savedGame", "Save Game Data"), default));
+        var uploaded = PcStoryPackage.Open(cloud.Get("SARC0000,savedGame", "Save Game Data"), default);
+        Assert.IsTrue(uploaded.Summary.Header.SavedAtUtc!.Value.ToUnixTimeSeconds() >= editedAfter);
+        CollectionAssert.AreEqual(uploaded.Companion, cloud.Get("SARC0000,savedGame", "Save Game Header"));
+        Assert.IsFalse(store.HasXboxEdits(folder));
+        Assert.IsFalse(cloud.Locked);
+    }
     private void Edit(SaveProfile profile, int position, long amount)
     {
         var review = store.ReviewEdit(profile, profile.Slots[position], default);
         var preview = store.PreviewEdit(review, new(Balance: amount), default);
         store.CommitEdit(preview, default);
+    }
+
+    [TestMethod]
+    public async Task ExperimentalOperationRevealUsesProtectedXboxEditsAndVerifiedUpload()
+    {
+        var (folder, profile) = await Import();
+        var original = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(p => p, p => Sha(File.ReadAllBytes(p)));
+        var preview = store.PreviewEdit(store.ReviewEdit(profile, profile.Slots[1], default), new(ResetIllegalOperations: true), default);
+        store.CommitEdit(preview, default);
+        Assert.AreEqual(0, cloud.UpdateOrder.Count);
+        Assert.IsTrue(original.All(p => Sha(File.ReadAllBytes(p.Key)) == p.Value));
+        Assert.AreEqual(1, await store.SendXboxAsync(folder, cloud, null, default));
+        IllegalOperationTests.AssertAllOperationsDiscovered(PcStoryPackage.Open(cloud.Get("SARC0000,savedGame", "Save Game Data"), default));
+        Assert.IsFalse(store.HasXboxEdits(folder));
     }
 
     [TestMethod]
