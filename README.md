@@ -1,6 +1,6 @@
 # 6edit - A multi purpose GTA VI Launcher/Tool
 
-All text is human written.
+This readme is human written.
 
 Welcome to 6edit - a multi purpose launcher and toolset that has been designed to make managing your GTA VI experience as simple as possible.
 
