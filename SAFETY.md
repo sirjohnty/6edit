@@ -1,5 +1,7 @@
 # How to check 6edit before using it
 
+This text was written by AI
+
 These checks help assess a particular source revision or release. They do not guarantee that software is safe. Record the version, commit and file hashes you checked so your findings can be reproduced.
 
 ## 1. Verify the download
