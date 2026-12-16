@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     {
         if (discovery is not null) return;
         using var current = new CancellationTokenSource(); discovery = current;
-        ChangeButton.IsEnabled = SendXboxButton.IsEnabled = EditNav.IsEnabled = false;
+        ChangeButton.IsEnabled = SendXboxButton.IsEnabled = ModsNav.IsEnabled = false;
         try
         {
             var review = await Model.ReviewDeletion(slot, current.Token);
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         catch (Exception ex) { Notice.Text = ex.Message; }
         finally
         {
-            discovery = null; ChangeButton.IsEnabled = EditNav.IsEnabled = true;
+            discovery = null; ChangeButton.IsEnabled = ModsNav.IsEnabled = true;
             UpdateReview(); UpdateXboxButton();
             ((Slots.ContainerFromIndex(slot.Position) as ListViewItem) ?? row).Focus(FocusState.Programmatic);
         }

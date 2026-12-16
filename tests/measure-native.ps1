@@ -50,9 +50,9 @@ try {
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
             try {
-                $null = Wait-Element 'Change source'
+                $null = Wait-Element 'Add source'
                 $startupMs = $watch.ElapsedMilliseconds
-                Invoke-Control (Wait-Element 'Change source')
+                Invoke-Control (Wait-Element 'Add source')
                 Invoke-Control (Wait-Element 'PC')
                 $dialog = Wait-Element 'Choose a PC save folder'
                 $null = Wait-Element 'Folder:'

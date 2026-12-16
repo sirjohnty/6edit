@@ -24,7 +24,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             var session = new SaveSession(reader);
             var model = new SavesViewModel(session, new OriginalExport(reader, store), reader, store, store, store,
                 new NativeXboxConnectionFactory(Path.Combine(AppContext.BaseDirectory, "Xbox")), store);
-            window = new MainWindow(model, store, store, store.Notice);
+            window = new MainWindow(model, store, store, store.Notice, new ModManager(store.DataFolder));
             window.Closed += async (_, _) => { await model.DisposeAsync(); store.Dispose(); };
         }
         catch (Exception ex)

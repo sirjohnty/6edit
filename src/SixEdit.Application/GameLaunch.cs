@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace SixEdit.Application;
 
-public sealed record GameLaunchProfile(Guid Id, string Name, string Executable, string WorkingDirectory, string Arguments = "");
+public sealed record GameLaunchProfile(Guid Id, string Name, string Executable, string WorkingDirectory, string Arguments = "", string ModsDirectory = "", string ViseDirectory = "");
 
 public static class GameLaunch
 {
@@ -23,6 +23,10 @@ public static class GameLaunch
                 throw new InvalidDataException("Choose an executable, batch file or shortcut and a full working folder path.");
             if (profile.Arguments is null || profile.Arguments.Length > 8192 || profile.Arguments.Any(char.IsControl))
                 throw new InvalidDataException("Launch arguments must be a single line of up to 8,192 characters.");
+            if (profile.ModsDirectory is null || profile.ModsDirectory.Length > 0 && !ValidPath(profile.ModsDirectory))
+                throw new InvalidDataException("Choose a full mods folder path.");
+            if (profile.ViseDirectory is null || profile.ViseDirectory.Length > 0 && !ValidPath(profile.ViseDirectory))
+                throw new InvalidDataException("Choose a full VISE runtime folder path.");
         }
     }
 

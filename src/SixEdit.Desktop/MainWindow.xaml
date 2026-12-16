@@ -4,7 +4,7 @@
     xmlns:core="using:SixEdit.Core"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
-        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate" ItemInvoked="InvokeMenuItem">
+        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
         <NavigationView.PaneToggleButtonStyle>
             <Style TargetType="Button" BasedOn="{StaticResource PaneToggleButtonStyle}">
                 <Setter Property="Template">
@@ -89,7 +89,7 @@
         <NavigationView.MenuItems>
             <NavigationViewItem x:Name="LaunchNav" Content="Launcher" Icon="Play" Tag="launch"/>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
-            <NavigationViewItem x:Name="EditNav" Content="Edit" Icon="Edit" Tag="edit" SelectsOnInvoked="False"/>
+            <NavigationViewItem x:Name="ModsNav" Content="Mods" Icon="AllApps" Tag="mods"/>
         </NavigationView.MenuItems>
         <NavigationView.FooterMenuItems>
             <NavigationViewItem x:Name="SettingsNav" Content="Settings" Icon="Setting" Tag="settings"/>
@@ -99,21 +99,25 @@
             <StackPanel Margin="24,20,24,24" Spacing="16">
                 <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}"
                     AutomationProperties.HeadingLevel="Level1"/>
-                <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" MaxWidth="680" HorizontalAlignment="Left">
-                    <Button x:Name="AddLauncherButton" Content="Add launcher" Click="AddLauncher" Visibility="Collapsed"/>
-                    <ComboBox x:Name="LaunchVersions" Header="Select launcher" DisplayMemberPath="Name" PlaceholderText="Select a launcher"
-                        HorizontalAlignment="Left" Width="280" SelectionChanged="SelectGameVersion"/>
-                    <StackPanel x:Name="LaunchActions" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-                        <Button x:Name="LaunchGameButton" Content="Launch" Click="LaunchConfiguredGame" IsEnabled="False"/>
-                        <Button x:Name="GameSavesButton" Content="Saves" Click="OpenGameSaves" IsEnabled="False"/>
-                        <Button x:Name="ConfigureGameButton" Content="Configure" Click="ConfigureGameVersion" IsEnabled="False"/>
-                    </StackPanel>
+                <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" HorizontalAlignment="Stretch">
+                    <StackPanel.Resources>
+                        <Style x:Key="LauncherCardStyle" TargetType="Border">
+                            <Setter Property="Padding" Value="20"/>
+                            <Setter Property="CornerRadius" Value="8"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+                            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <Button x:Name="AddLauncherButton" Content="Add launcher" Click="AddLauncher"/>
+                    <StackPanel x:Name="LauncherPanels" Spacing="16"/>
                     <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SavesPage" Spacing="16">
-                    <TextBlock Text="{x:Bind Model.Source, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="{x:Bind Model.Source, Mode=OneWay}" Visibility="{x:Bind Model.SourceVisibility, Mode=OneWay}"
+                        TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="ChangeButton" Content="Change source">
+                        <Button x:Name="ChangeButton" Content="{x:Bind Model.SourceButtonText, Mode=OneWay}">
                             <Button.Flyout>
                                 <MenuFlyout>
                                     <MenuFlyoutItem Text="PC" Click="PickFolder"/>
@@ -194,6 +198,92 @@
                     </Grid>
                     <TextBlock x:Name="Notice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     <Button x:Name="ReviewButton" Content="Review operation" Visibility="Collapsed" Click="ReviewOperation"/>
+                </StackPanel>
+                <StackPanel x:Name="ModsPage" Spacing="20" Visibility="Collapsed" HorizontalAlignment="Stretch">
+                    <ComboBox x:Name="ModsLaunchers" Header="Select launcher" PlaceholderText="Select a launcher" Width="280" DisplayMemberPath="Name"
+                        HorizontalAlignment="Left" SelectionChanged="SelectModsLauncher" AutomationProperties.Name="Mods launcher"/>
+                    <TextBlock x:Name="ModsFolderLabel" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <Expander x:Name="VisePanel" Visibility="Collapsed" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Expander.Header>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="VISE" FontSize="20" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ViseStatus" Grid.Column="1" Text="Select a launcher" VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            </Grid>
+                        </Expander.Header>
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Script extender, ASI plugin loader and Luau scripting" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="InstallViseButton" Content="Install VISE" Click="InstallVise" IsEnabled="False" Visibility="Collapsed"/>
+                                <Button x:Name="ViseSettingsButton" Content="Settings" Click="OpenViseSettings" IsEnabled="False"/>
+                                <Button x:Name="UninstallViseButton" Content="Uninstall" Click="UninstallVise" IsEnabled="False"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ViseFolderLabel" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel x:Name="ViseMenuOption" Spacing="16" Visibility="Collapsed">
+                                <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                <StackPanel Spacing="4">
+                                    <CheckBox x:Name="IncludeViseMenu" Content="Include VISE Menu" IsChecked="True" IsEnabled="False"/>
+                                    <TextBlock Text="Optional built-in trainer for VISE." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ViceHookPanel" Visibility="Collapsed" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Expander.Header>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="ViceHook" FontSize="20" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ViceHookStatus" Grid.Column="1" Text="Select a launcher" VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            </Grid>
+                        </Expander.Header>
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Script hook and ASI plugin loader" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="InstallViceHookButton" Content="Install ViceHook" Click="InstallViceHook" IsEnabled="False" Visibility="Collapsed"/>
+                                <Button x:Name="ModSettingsButton" Content="Settings" Click="OpenModSettings" IsEnabled="False"/>
+                                <Button x:Name="UninstallViceHookButton" Content="Uninstall" Click="UninstallViceHook" IsEnabled="False"/>
+                            </StackPanel>
+                            <StackPanel x:Name="ViceMenuOption" Spacing="16" Visibility="Collapsed">
+                                <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                <StackPanel Spacing="4">
+                                    <CheckBox x:Name="IncludeViceMenu" Content="Include ViceMenu" IsChecked="True" IsEnabled="False"/>
+                                    <TextBlock Text="Optional trainer with support for Lua scripts." TextWrapping="Wrap"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Border x:Name="InstalledModsPanel" Visibility="Collapsed" Padding="20" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Installed mods" FontSize="20" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="AddModButton" Content="Add mod" Click="AddMod" IsEnabled="False"/>
+                                <Button x:Name="BrowseModsButton" Content="Browse mods" Click="BrowseMods" IsEnabled="False"/>
+                                <Button x:Name="OpenModsFolderButton" Content="Open mods folder" Click="OpenModsFolder" IsEnabled="False"/>
+                                <Button x:Name="RefreshModsButton" Content="Refresh" Click="RefreshMods" IsEnabled="False"/>
+                            </StackPanel>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Mod" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="2" Text="Enabled" FontWeight="SemiBold"/>
+                            </Grid>
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                            <StackPanel x:Name="ModRows" Spacing="4"/>
+                            <StackPanel x:Name="ModsEmpty" Spacing="8" Margin="0,20" HorizontalAlignment="Center">
+                                <SymbolIcon Symbol="AllApps" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="No mods found" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ModsNotice" Text="Select a launcher to manage its mods." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SettingsPage" Spacing="16" Visibility="Collapsed">
                     <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="ChooseTheme">

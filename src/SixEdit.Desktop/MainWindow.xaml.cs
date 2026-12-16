@@ -19,11 +19,13 @@ public sealed partial class MainWindow : Window
     private WindowBounds? normalBounds;
     private bool ready;
 
-    public MainWindow(SavesViewModel model, IPreferencesStore store, IOperationReview operations, string? initialNotice)
+    public MainWindow(SavesViewModel model, IPreferencesStore store, IOperationReview operations, string? initialNotice, SixEdit.Infrastructure.ModManager modManager)
     {
         Model = model;
         this.store = store;
         this.operations = operations;
+        this.modManager = modManager;
+        frameworkUpdates = new(modManager.LatestAsync, viseManager.LatestAsync, frameworkCheckLifetime.Token);
         InitializeComponent();
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
@@ -57,7 +59,13 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex) { Notice.Text = "Window preferences could not be saved. " + ex.Message; }
         };
-        Closed += (_, _) => detailRead?.Cancel();
+        Closed += (_, _) =>
+        {
+            detailRead?.Cancel();
+            frameworkWindowClosed = true;
+            frameworkCheckLifetime.Cancel();
+        };
+        DispatcherQueue.TryEnqueue(async () => await CheckFrameworksOnStartup());
     }
 
     private void RestoreBounds()
@@ -75,24 +83,18 @@ public sealed partial class MainWindow : Window
         if (bounds?.Maximised is true && AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
     }
 
-    private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (SavesPage is null || args.SelectedItem is not NavigationViewItem item) return;
         bool saves = Equals(item.Tag, "saves");
         bool launch = Equals(item.Tag, "launch");
-        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : "Settings";
+        bool mods = Equals(item.Tag, "mods");
+        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : mods ? "Mods" : "Settings";
         SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
         LaunchPage.Visibility = launch ? Visibility.Visible : Visibility.Collapsed;
+        ModsPage.Visibility = mods ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = Equals(item.Tag, "settings") ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private async void InvokeMenuItem(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        if (args.InvokedItemContainer is NavigationViewItem { Tag: "edit" })
-        {
-            await EditSave(null);
-            return;
-        }
+        if (mods && ready) await LoadModsLauncher();
     }
 
     private void ApplyTheme(string theme) => Shell.RequestedTheme = theme switch

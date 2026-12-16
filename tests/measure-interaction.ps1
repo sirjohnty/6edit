@@ -31,9 +31,9 @@ function Observe-EnabledControl([string]$name, [Diagnostics.Stopwatch]$watch) {
     throw "Visible enabled control missing: $name"
 }
 try {
-    $null = Wait-Element 'Source: No source selected'
+    $null = Wait-Element 'Add source'
     foreach ($sample in 1..10) {
-        $change = Wait-Element 'Change source'
+        $change = Wait-Element 'Add source'
         $invoke = $change.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $invoke.Invoke()
@@ -43,8 +43,8 @@ try {
         $cancel = (Wait-Element 'Cancel').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $watch.Restart()
         $cancel.Invoke()
-        $cancelMs = Observe-EnabledControl 'Change source' $watch
-        $null = Wait-Element 'Source: No source selected'
+        $cancelMs = Observe-EnabledControl 'Add source' $watch
+        $null = Wait-Element 'Add source'
         $timings += [ordered]@{trial=$sample; menuFeedbackMs=$feedback; pickerCancelMs=$cancelMs}
     }
     ConvertTo-Json -InputObject $timings | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $run 'interaction.json')

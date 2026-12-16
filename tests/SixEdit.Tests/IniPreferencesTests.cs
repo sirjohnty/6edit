@@ -14,7 +14,7 @@ public class IniPreferencesTests
     [TestMethod]
     public void GameVersionsPersistThroughConfigurationRemovalAndUnrelatedSettingsChanges()
     {
-        var first = new GameLaunchProfile(Guid.NewGuid(), "Larp 1.3.1", Path.Combine(temporary.FullName, "Game files", "launch.cmd"), temporary.FullName, "--profile \"My game\" --value=a=b;c#d");
+        var first = new GameLaunchProfile(Guid.NewGuid(), "Larp 1.3.1", Path.Combine(temporary.FullName, "Game files", "launch.cmd"), temporary.FullName, "--profile \"My game\" --value=a=b;c#d", Path.Combine(temporary.FullName, "custom mods"), Path.Combine(temporary.FullName, "runtime"));
         var second = new GameLaunchProfile(Guid.NewGuid(), "Another version", Path.Combine(temporary.FullName, "Other", "game.exe"), temporary.FullName);
         using (var store = PortableStore.Open(App)) store.Save(store.Settings with { GameVersions = [first, second] });
         StringAssert.Contains(File.ReadAllText(Ini), "[Launch]");
@@ -49,7 +49,7 @@ public class IniPreferencesTests
             store.Save(store.Settings with { GameVersions = [game] });
             string before = File.ReadAllText(Ini);
             foreach (var invalid in new[] { game with { Name = "" }, game with { Executable = "relative.exe" },
-                game with { WorkingDirectory = "relative" }, game with { Arguments = "line\nbreak" }, game with { Executable = Path.Combine(temporary.FullName, "file.txt") } })
+                game with { WorkingDirectory = "relative" }, game with { ModsDirectory = "relative" }, game with { ViseDirectory = "relative" }, game with { Arguments = "line\nbreak" }, game with { Executable = Path.Combine(temporary.FullName, "file.txt") } })
                 Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [invalid] }));
             Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [game, game with { Id = Guid.NewGuid(), Name = "GAME" }] }));
             Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { GameVersions = [game, game with { Name = "Other" }] }));
