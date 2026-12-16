@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:core="using:SixEdit.Core"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
-    <NavigationView x:Name="Shell" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+    <NavigationView x:Name="Shell" RequestedTheme="Dark" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
         PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
         <NavigationView.PaneToggleButtonStyle>
             <Style TargetType="Button" BasedOn="{StaticResource PaneToggleButtonStyle}">
@@ -92,6 +92,9 @@
             <NavigationViewItem x:Name="ModsNav" Content="Mods" Icon="AllApps" Tag="mods"/>
         </NavigationView.MenuItems>
         <NavigationView.FooterMenuItems>
+            <NavigationViewItem x:Name="AboutNav" Content="About" Tag="about">
+                <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon>
+            </NavigationViewItem>
             <NavigationViewItem x:Name="SettingsNav" Content="Settings" Icon="Setting" Tag="settings"/>
         </NavigationView.FooterMenuItems>
         <Grid>
@@ -286,14 +289,12 @@
                     <TextBlock x:Name="ModsNotice" Text="Select a launcher to manage its mods." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SettingsPage" Spacing="16" Visibility="Collapsed">
-                    <ComboBox x:Name="ThemeChoice" Header="Appearance" SelectionChanged="ChooseTheme">
-                        <ComboBoxItem Content="Use Windows setting" Tag="system"/>
-                        <ComboBoxItem Content="Light" Tag="light"/><ComboBoxItem Content="Dark" Tag="dark"/>
-                    </ComboBox>
-                    <TextBlock Text="About" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                    <ToggleSwitch x:Name="DiscordPresenceToggle" Header="Discord Rich Presence" OnContent="On" OffContent="Off" Toggled="ToggleDiscordPresence"/>
+                    <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <StackPanel x:Name="AboutPage" Spacing="16" Visibility="Collapsed">
                     <TextBlock Text="6edit by sirjohnty · 0.5.1"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
-                    <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

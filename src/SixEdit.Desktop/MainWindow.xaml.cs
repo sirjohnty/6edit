@@ -31,8 +31,7 @@ public sealed partial class MainWindow : Window
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
         Shell.KeyboardAccelerators.Add(cancel);
         Shell.SelectedItem = LaunchNav;
-        ThemeChoice.SelectedIndex = store.Settings.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
-        ApplyTheme(store.Settings.Theme);
+        DiscordPresenceToggle.IsOn = store.Settings.DiscordRichPresence;
         RestoreBounds();
         Notice.Text = initialNotice ?? "";
         RefreshGameVersions();
@@ -64,6 +63,8 @@ public sealed partial class MainWindow : Window
             detailRead?.Cancel();
             frameworkWindowClosed = true;
             frameworkCheckLifetime.Cancel();
+            gameTrackingLifetime.Cancel();
+            discordPresence?.Dispose();
         };
         DispatcherQueue.TryEnqueue(async () => await CheckFrameworksOnStartup());
     }
@@ -89,25 +90,13 @@ public sealed partial class MainWindow : Window
         bool saves = Equals(item.Tag, "saves");
         bool launch = Equals(item.Tag, "launch");
         bool mods = Equals(item.Tag, "mods");
-        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : mods ? "Mods" : "Settings";
+        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : mods ? "Mods" : Equals(item.Tag, "about") ? "About" : "Settings";
         SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
         LaunchPage.Visibility = launch ? Visibility.Visible : Visibility.Collapsed;
         ModsPage.Visibility = mods ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = Equals(item.Tag, "settings") ? Visibility.Visible : Visibility.Collapsed;
+        AboutPage.Visibility = Equals(item.Tag, "about") ? Visibility.Visible : Visibility.Collapsed;
         if (mods && ready) await LoadModsLauncher();
-    }
-
-    private void ApplyTheme(string theme) => Shell.RequestedTheme = theme switch
-    {
-        "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default
-    };
-
-    private void ChooseTheme(object sender, SelectionChangedEventArgs args)
-    {
-        if (!ready || ThemeChoice.SelectedItem is not ComboBoxItem { Tag: string theme }) return;
-        ApplyTheme(theme);
-        try { store.Save(store.Settings with { Theme = theme }); SettingsNotice.Text = ""; }
-        catch (Exception ex) { SettingsNotice.Text = "Appearance could not be saved. " + ex.Message; }
     }
 
     private async void PickFolder(object sender, RoutedEventArgs args)

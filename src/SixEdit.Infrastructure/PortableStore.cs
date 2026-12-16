@@ -120,6 +120,8 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     private void Validate(Preferences value)
     {
         GameLaunch.Validate(value.GameVersions);
+        if (value.DiscordApplicationId is null || value.DiscordApplicationId.Length > 0 && !DiscordPresence.ValidApplicationId(value.DiscordApplicationId))
+            throw new InvalidDataException("DiscordApplicationId must be a numeric Discord application ID.");
         if (value.SchemaVersion != 1 || value.StoreId != id || value.Theme is not ("system" or "light" or "dark") ||
             value.WindowBounds is { Width: < 1 or > 65535 } or { Height: < 1 or > 65535 } ||
             new[] {value.LastPcPickerFolder, value.LastExportFolder}.Any(p => p is not null &&

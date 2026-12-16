@@ -17,7 +17,7 @@ public sealed class SavesViewModel(SaveSession session, OriginalExport export, I
     public string XboxAccountName => IsXbox ? xbox.XboxAccountName(session.SelectedFolder!) : "";
     public string Source => IsXbox ? xbox.XboxSourceName(session.SelectedFolder!) : session.Current is { } profile ? $"Source: PC · {profile.Folder}" : "";
     public Visibility SourceVisibility => session.Current is null ? Visibility.Collapsed : Visibility.Visible;
-    public string SourceButtonText => session.Current is null ? "Add source" : "Change source";
+    public string SourceButtonText => session.Current is null ? "Select source" : "Change source";
     public async Task<XboxAccount> ConnectXbox(CancellationToken token)
     {
         await DisposeAsync();

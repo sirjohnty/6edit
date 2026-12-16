@@ -72,6 +72,9 @@ public sealed partial class PortableStore
         var value = Settings with
         {
             Theme = Value(app, "Theme") ?? "system",
+            DiscordRichPresence = Value(app, "DiscordRichPresence") is { } enabled
+                ? bool.TryParse(enabled, out bool presence) ? presence : throw new InvalidDataException("Invalid Discord Rich Presence setting.") : false,
+            DiscordApplicationId = Value(app, "DiscordApplicationId") ?? Preferences.DefaultDiscordApplicationId,
             LastPcPickerFolder = Value(app, "LastPcPickerFolder"),
             LastExportFolder = Value(app, "LastExportFolder"),
             WindowBounds = bounds,
@@ -93,6 +96,8 @@ public sealed partial class PortableStore
                 ? JsonSerializer.Serialize(text) : text;
         app["SchemaVersion"] = "1";
         app["Theme"] = value.Theme;
+        app["DiscordRichPresence"] = value.DiscordRichPresence.ToString();
+        app["DiscordApplicationId"] = Encode(value.DiscordApplicationId);
         app["LastPcPickerFolder"] = Encode(value.LastPcPickerFolder);
         app["LastExportFolder"] = Encode(value.LastExportFolder);
         if (!sections.TryGetValue("Launch", out var launch)) sections["Launch"] = launch = new(StringComparer.OrdinalIgnoreCase);

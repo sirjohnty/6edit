@@ -12,6 +12,43 @@ public class IniPreferencesTests
     private string Ini => Path.Combine(App, "6edit.ini");
 
     [TestMethod]
+    public void DiscordPresenceDefaultsOffAndPersistsWithoutAffectingOtherSettings()
+    {
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.IsFalse(store.Settings.DiscordRichPresence);
+            Assert.AreEqual("1582627952661897349", store.Settings.DiscordApplicationId);
+            store.Save(store.Settings with { DiscordRichPresence = true, DiscordApplicationId = "123456789012345678" });
+        }
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.IsTrue(store.Settings.DiscordRichPresence);
+            Assert.AreEqual("123456789012345678", store.Settings.DiscordApplicationId);
+            store.Save(store.Settings with { Theme = "dark", DiscordRichPresence = false });
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { DiscordApplicationId = "bad-id" }));
+        }
+        using var reopened = PortableStore.Open(App);
+        Assert.IsFalse(reopened.Settings.DiscordRichPresence);
+        Assert.AreEqual("dark", reopened.Settings.Theme);
+        Assert.AreEqual("123456789012345678", reopened.Settings.DiscordApplicationId);
+    }
+
+    [TestMethod]
+    public void MissingOrEmptyDiscordIdUsesTheBundledApplicationWithoutEnablingPresence()
+    {
+        using (var store = PortableStore.Open(App))
+            store.Save(store.Settings with { DiscordApplicationId = "123456789012345678" });
+        string ini = File.ReadAllText(Ini);
+        foreach (string replacement in new[] { "DiscordApplicationId=", "" })
+        {
+            File.WriteAllText(Ini, ini.Replace("DiscordApplicationId=123456789012345678", replacement));
+            using var store = PortableStore.Open(App);
+            Assert.AreEqual("1582627952661897349", store.Settings.DiscordApplicationId);
+            Assert.IsFalse(store.Settings.DiscordRichPresence);
+        }
+    }
+
+    [TestMethod]
     public void GameVersionsPersistThroughConfigurationRemovalAndUnrelatedSettingsChanges()
     {
         var first = new GameLaunchProfile(Guid.NewGuid(), "Larp 1.3.1", Path.Combine(temporary.FullName, "Game files", "launch.cmd"), temporary.FullName, "--profile \"My game\" --value=a=b;c#d", Path.Combine(temporary.FullName, "custom mods"), Path.Combine(temporary.FullName, "runtime"));

@@ -36,14 +36,16 @@ public sealed partial class MainWindow
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var launch = new Button { Content = "Launch", Tag = profile };
             var saves = new Button { Content = "Saves", Tag = profile };
+            var mods = new Button { Content = "Mods", Tag = profile };
             var configure = new Button { Content = "Configure", Tag = profile };
             var remove = new Button { Content = "Remove", Tag = profile };
             launch.Click += LaunchConfiguredGame;
             saves.Click += OpenGameSaves;
+            mods.Click += OpenGameMods;
             configure.Click += ConfigureGameVersion;
             remove.Click += RemoveLauncher;
-            launcherButtons.AddRange([launch, saves, configure, remove]);
-            actions.Children.Add(launch); actions.Children.Add(saves); actions.Children.Add(configure); actions.Children.Add(remove);
+            launcherButtons.AddRange([launch, saves, mods, configure, remove]);
+            actions.Children.Add(launch); actions.Children.Add(saves); actions.Children.Add(mods); actions.Children.Add(configure); actions.Children.Add(remove);
             content.Children.Add(actions);
             var card = new Border { Style = (Style)LaunchPage.Resources["LauncherCardStyle"], Child = content };
             LauncherPanels.Children.Add(card);
@@ -66,6 +68,16 @@ public sealed partial class MainWindow
     }
 
     private async void AddLauncher(object sender, RoutedEventArgs args) => await ConfigureVersion(null);
+
+    private async void OpenGameMods(object sender, RoutedEventArgs args)
+    {
+        if (launchBusy || discovery is not null || LauncherFrom(sender) is not { } profile) return;
+        refreshingModsLaunchers = true;
+        try { ModsLaunchers.SelectedItem = profile; }
+        finally { refreshingModsLaunchers = false; }
+        if (Equals(Shell.SelectedItem, ModsNav)) await LoadModsLauncher();
+        else Shell.SelectedItem = ModsNav;
+    }
 
     private async void OpenGameSaves(object sender, RoutedEventArgs args)
     {
@@ -198,11 +210,26 @@ public sealed partial class MainWindow
     private void LaunchConfiguredGame(object sender, RoutedEventArgs args)
     {
         if (launchBusy || discovery is not null || LauncherFrom(sender) is not { } profile) return;
+        launchBusy = true;
+        UpdateLaunchControls();
         try
         {
-            using var process = System.Diagnostics.Process.Start(GameLaunch.Prepare(profile));
-            LaunchNotice.Text = $"Launch requested for {profile.Name}.";
+            var start = GameLaunch.Prepare(profile);
+            SixEdit.Infrastructure.LaunchedGameSession? game = null;
+            try { game = new(profile, SixEdit.Infrastructure.LaunchedGameSession.Snapshot()); }
+            catch (Exception) { /* Optional presence must never prevent launching. */ }
+            System.Diagnostics.Process? process;
+            try { process = System.Diagnostics.Process.Start(start); }
+            catch { game?.Dispose(); throw; }
+            if (game is not null)
+            {
+                game.Attach(process);
+                _ = TrackLaunchedGame(game);
+            }
+            else process?.Dispose();
+            LaunchNotice.Text = "";
         }
         catch (Exception ex) { LaunchNotice.Text = "The game could not be launched. " + ex.Message; }
+        finally { launchBusy = false; UpdateLaunchControls(); }
     }
 }

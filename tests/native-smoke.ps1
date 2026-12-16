@@ -52,7 +52,7 @@ function Assert-ExampleHeader($row, $file, [string]$slotLabel) {
     Observe "PASS $slotLabel displays $percent% and the recorded save minute"
 }
 try {
-    $null = Wait-Element 'Add source'
+    $null = Wait-Element 'Select source'
     $window = Wait-Element '6edit'
     $heading = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'SavesHeading')))
@@ -69,27 +69,27 @@ try {
     Assert-FooterPlacement
     Invoke-Control $toggle
     $null = Wait-Element $initialName
-    $changeBounds = (Wait-Element 'Add source').Current.BoundingRectangle
+    $changeBounds = (Wait-Element 'Select source').Current.BoundingRectangle
     $backups = Wait-Element 'Backups'
     $backupBounds = $backups.Current.BoundingRectangle
     if ($backups.Current.IsEnabled -or $backupBounds.Left -lt $changeBounds.Right -or $backupBounds.Top -ne $changeBounds.Top) {
-        throw 'Expected disabled Backups to the right of Add source on the same row'
+        throw 'Expected disabled Backups to the right of Select source on the same row'
     }
-    Observe 'PASS Saves heading, Settings at bottom in both pane states, disabled Backups beside Add source'
+    Observe 'PASS Saves heading, Settings at bottom in both pane states, disabled Backups beside Select source'
     if (!(Test-Path -LiteralPath (Join-Path $testStore 'store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
     Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
-    Invoke-Control (Wait-Element 'Add source')
+    Invoke-Control (Wait-Element 'Select source')
     foreach ($name in @('Xbox Series X|S','PlayStation 5')) {
         if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled route: $name" }
     }
     Invoke-Control (Wait-Element 'PC')
     $null = Wait-Element 'Choose a PC save folder'
     Invoke-Control (Wait-Element 'Cancel')
-    $null = Wait-Element 'Add source'
+    $null = Wait-Element 'Select source'
     Observe 'PASS native PC folder chooser opened, console choices disabled, cancellation preserved no source'
     if ($ExampleFolder) {
         $requested = (Resolve-Path -LiteralPath $ExampleFolder).Path
-        Invoke-Control (Wait-Element 'Add source')
+        Invoke-Control (Wait-Element 'Select source')
         Invoke-Control (Wait-Element 'PC')
         $dialog = Wait-Element 'Choose a PC save folder'
         $null = Wait-Element 'Folder:'
@@ -188,7 +188,7 @@ try {
     $null=$process.CloseMainWindow()
     if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
     $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
-    $null=Wait-Element 'Add source'
+    $null=Wait-Element 'Select source'
     Observe 'PASS native Settings omits Backups, dark preference persisted and relaunch cleared active source'
 } catch {
     Observe "FAIL $($_.Exception.Message)"
