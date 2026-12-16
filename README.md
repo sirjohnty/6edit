@@ -1,42 +1,23 @@
-# 6edit - A multi purpose GTA VI Launcher/Tool
+# 6edit - A GTA VI launcher, mod manager and save editor.
 
 This readme is human written.
 
-Welcome to 6edit - a multi purpose launcher and toolset that has been designed to make managing your GTA VI experience as simple as possible.
+Welcome to 6edit - a multi purpose GTA VI tool designed to provide a simple and quick way to manage saves, mods and launchers.
 
-I initially planned this tool as a simple save-game manager to make the process of transferring save files between platforms easier, however I decided to expand the program to include more functions such as launching various versions of the game, individual save file editing and more.
+I initially planned this tool as a simple save-game manager to make the process of transferring save files between platforms easier, however I decided to expand the program to include more functions such as launchers, save editing and mod management.
 
 ## What are the goals of 6edit?
-- Provide a simple way to launch any PC recomp the user has installed
-- Make managing save files between platforms as simple as possible
-- Future plans to include a basic mod manager
+- Provide a simple way to launch a version of GTA VI
+- Make managing save files between platforms simple and fast.
+- Basic mod management
 
 ## Disclaimers
 - Always back up your saves and be careful especially when modifying saves for xbox
 - AI tools were used to assist in the development process (user interface excluded)
 - The program is a work in progress so there may be bugs
 
-
 ## Instructions
 Download the program to a folder of your choice and open "6edit.exe". You will be brought to the launcher screen. Here you can add any version of the game you would like to quickly launch it from the program.
-
-Clicking saves opens the save manager screen.
-
-<img width="230" height="158" alt="image" src="https://github.com/user-attachments/assets/8d2f9b79-357f-402d-99ac-85ccce41fd02" />
-
-At first you will be prompted to select a source for your saves. Currently the program supports PC recomps and Xbox Series X|S. You will then be prompted to select a folder containing your save files (typically in each runner's folder). You do not need to search for the saves folder, as the program should automatically find them if you pick the base runner's folder. 
-
-<img width="1152" height="771" alt="image" src="https://github.com/user-attachments/assets/8017f799-077a-46f0-9f38-261dc94104aa" />
-
-You will then be greeted with the save list. Here you can perform various functions on each save file when right clicked such as replacing, exporting, deleting, as well as basic editing functions.
-
-<img width="625" height="275" alt="image" src="https://github.com/user-attachments/assets/42eb0549-7e74-4c61-ac07-9b1d36ddb0fc" />
-
-- Exporting a save will create a singular .dat file you can save to any location on your PC.
-- Replacing a save opens a file browser to pick a .dat file which then replaces said slot.
-- Deleting deletes the save (shocker).
-
-Basic editing functions also exist for testing purposes however they will be expanded in the future. The edit option in the hamburger menu opens a file browser to perform editing functions on a file of your choice.
 
 ## Xbox Integration
 6edit supports managing of Xbox game saves as well. To do this, you first must have the xbox app open and signed in with the account you want to manage saves on.
