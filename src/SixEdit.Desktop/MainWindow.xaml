@@ -104,6 +104,11 @@
                     AutomationProperties.HeadingLevel="Level1"/>
                 <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" HorizontalAlignment="Stretch">
                     <StackPanel.Resources>
+                        <Style x:Key="LauncherIconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+                            <Setter Property="Width" Value="44"/>
+                            <Setter Property="Height" Value="44"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                        </Style>
                         <Style x:Key="LauncherCardStyle" TargetType="Border">
                             <Setter Property="Padding" Value="20"/>
                             <Setter Property="CornerRadius" Value="8"/>
@@ -293,7 +298,7 @@
                     <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="AboutPage" Spacing="16" Visibility="Collapsed">
-                    <TextBlock Text="6edit by sirjohnty · 0.5.1"/>
+                    <TextBlock Text="6edit by sirjohnty · 0.6.0"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
                 </StackPanel>
             </StackPanel>

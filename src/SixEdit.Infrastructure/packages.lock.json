@@ -51,13 +51,13 @@
       "sixedit.adapters.pc": {
         "type": "Project",
         "dependencies": {
-          "SixEdit.Application": "[0.5.1, )"
+          "SixEdit.Application": "[0.6.0, )"
         }
       },
       "sixedit.application": {
         "type": "Project",
         "dependencies": {
-          "SixEdit.Core": "[0.5.1, )"
+          "SixEdit.Core": "[0.6.0, )"
         }
       },
       "sixedit.core": {

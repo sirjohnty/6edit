@@ -10,11 +10,30 @@ public sealed partial class MainWindow
 {
     private readonly ModManager modManager;
     private string? modsFolder;
+    private ManagedLauncherModFolders? managedModFolders;
+    private string ModLibraryHome => store is PortableStore portable ? portable.HomeFolder : AppContext.BaseDirectory;
     private bool refreshingModsLaunchers;
     private ViceHookRelease? latestViceHook;
     private byte[]? latestViceHookZip;
     private bool viceHookPresent;
     private GameLaunchProfile? ModsLauncher => ModsLaunchers.SelectedItem as GameLaunchProfile;
+
+    private async Task ScanLauncherModsOnStartup()
+    {
+        foreach (var profile in store.Settings.GameVersions.ToArray())
+        {
+            try
+            {
+                await Task.Run(() => ManagedLauncherMods.Synchronize(ModLibraryHome, profile, frameworkCheckLifetime.Token), frameworkCheckLifetime.Token);
+            }
+            catch (OperationCanceledException) when (frameworkCheckLifetime.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                // A missing launcher must not stop other launchers being scanned.
+                if (!frameworkWindowClosed && ModsLauncher?.Id == profile.Id) ModsNotice.Text = "Mod scan: " + ex.Message;
+            }
+        }
+    }
 
     private void RefreshModsLaunchers()
     {
@@ -28,6 +47,7 @@ public sealed partial class MainWindow
         }
         finally { refreshingModsLaunchers = false; }
         modsFolder = null;
+        managedModFolders = null;
         viceHookPresent = false;
         viceHookChecked = viceHookInstalled = viceMenuInstalled = false;
         viceHookVersion = null;
@@ -47,7 +67,8 @@ public sealed partial class MainWindow
         bool folder = modsFolder is not null;
         VisePanel.Visibility = ViceHookPanel.Visibility = InstalledModsPanel.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         ModsLaunchers.IsEnabled = idle;
-        InstallViceHookButton.IsEnabled = AddModButton.IsEnabled = OpenModsFolderButton.IsEnabled = idle && folder;
+        InstallViceHookButton.IsEnabled = idle && folder;
+        AddModButton.IsEnabled = OpenModsFolderButton.IsEnabled = idle && managedModFolders is not null;
         BrowseModsButton.IsEnabled = false;
         UninstallViceHookButton.IsEnabled = idle && folder && viceHookPresent;
         UpdateViseControls();
@@ -86,6 +107,7 @@ public sealed partial class MainWindow
         await RunMods(async token =>
         {
             modsFolder = null;
+            managedModFolders = null;
             viceHookPresent = false;
             viceHookChecked = viceHookInstalled = viceMenuInstalled = false;
             viceHookVersion = null;
@@ -97,7 +119,7 @@ public sealed partial class MainWindow
             await ReadViseStatus(profile, token);
             ModsNotice.Text = "Reading mods…";
             modsFolder = await Task.Run(() => ModManager.FindFolder(profile), token);
-            if (modsFolder is null) { ModsNotice.Text = "Mods folder not detected. Check the selected launcher's folder configuration."; return; }
+            if (modsFolder is null && viseFolder is null) { ModsNotice.Text = "Mods folder not detected. Check the selected launcher's folder configuration."; return; }
             await ReadModRows(token);
             ModsNotice.Text = "";
         });
@@ -105,26 +127,32 @@ public sealed partial class MainWindow
 
     private async Task ReadModRows(CancellationToken token)
     {
-        if (modsFolder is null) return;
+        if (ModsLauncher is not { } profile) return;
         if (viseFolder is null && ModsLauncher is { } selected) await ReadViseStatus(selected, token);
-        string folder = modsFolder;
-        var mods = await Task.Run(() => ModManager.Scan(folder), token);
+        managedModFolders = await Task.Run(() => ManagedLauncherMods.Synchronize(ModLibraryHome, profile, token), token);
+        string? folder = modsFolder;
+        var mods = folder is null ? Array.Empty<ManagedMod>() : (await Task.Run(() => ModManager.Scan(folder), token)).ToArray();
+        var entries = (await Task.Run(() => ManagedLauncherMods.Scan(managedModFolders), token)).ToList();
+        // Framework components stay in their loader's location and remain controllable.
+        if (folder is not null)
+            entries.AddRange(mods.Where(m => m.Name.Equals("ViceHook.dll", StringComparison.OrdinalIgnoreCase) || m.Name.Equals("ViceMenu.asi", StringComparison.OrdinalIgnoreCase)).Select(m => new LocatedMod(folder, m)));
         token.ThrowIfCancellationRequested();
         bool menuInstalled = mods.Any(m => m.Name.Equals("ViceMenu.asi", StringComparison.OrdinalIgnoreCase));
         viceHookPresent = menuInstalled || mods.Any(m => m.Name.Equals("ViceHook.dll", StringComparison.OrdinalIgnoreCase));
-        var version = await Task.Run(() => FrameworkUpdateChecker.ReadViceHook(folder), token);
+        var version = folder is null ? new ViceHookVersion(false, null) : await Task.Run(() => FrameworkUpdateChecker.ReadViceHook(folder), token);
         viceHookChecked = true;
         viceHookInstalled = version.Present;
         viceHookVersion = version.Version;
         viceMenuInstalled = menuInstalled;
         if (menuInstalled) IncludeViceMenu.IsChecked = true;
-        ModsFolderLabel.Text = folder;
+        ModsFolderLabel.Text = managedModFolders.Root;
         ModRows.Children.Clear();
-        ModsEmpty.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModsEmpty.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var hook = mods.FirstOrDefault(m => m.Name.Equals("ViceHook.dll", StringComparison.OrdinalIgnoreCase));
         viceHookBaseStatus = version.ViseBridge ? "VISE compatibility bridge" : hook is null ? "Not installed" : (hook.Enabled ? "Installed" : "Disabled") + (version.Version is null ? "" : " (v" + version.Version + ")");
-        foreach (var mod in mods)
+        foreach (var entry in entries.OrderBy(m => m.Mod.Name, StringComparer.OrdinalIgnoreCase))
         {
+            var mod = entry.Mod;
             var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 8, 0, 8) };
             row.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new() { Width = new GridLength(100) });
@@ -143,7 +171,8 @@ public sealed partial class MainWindow
                 {
                     try
                     {
-                        await Task.Run(() => ModManager.SetEnabled(folder, mod, desired), cancel);
+                        await Task.Run(() => ModManager.SetEnabled(entry.Folder, mod, desired), cancel);
+                        await Task.Run(() => ManagedLauncherMods.Synchronize(ModLibraryHome, profile, cancel), cancel);
                         ModsNotice.Text = $"{mod.Name} {(desired ? "enabled" : "disabled")}. Restart the game to apply the change.";
                     }
                     finally { await ReadModRows(CancellationToken.None); }
@@ -222,26 +251,54 @@ public sealed partial class MainWindow
 
     private async void AddMod(object sender, RoutedEventArgs args)
     {
-        if (modsFolder is not { } folder) return;
+        if (managedModFolders is not { } library || ModsLauncher is not { } profile) return;
         await RunMods(async token =>
         {
-            var picker = new FileOpenPicker(AppWindow.Id) { Title = "Choose an ASI plugin, DLL, Lua script or ZIP mod" };
-            foreach (string extension in new[] { ".asi", ".dll", ".lua", ".zip" }) picker.FileTypeFilter.Add(extension);
+            var picker = new FileOpenPicker(AppWindow.Id) { Title = "Choose an ASI plugin, DLL, Lua or Luau script, or ZIP mod" };
+            foreach (string extension in new[] { ".asi", ".dll", ".lua", ".luau", ".zip" }) picker.FileTypeFilter.Add(extension);
             var file = await picker.PickSingleFileAsync();
             if (file is null) return;
             token.ThrowIfCancellationRequested();
-            var plan = await Task.Run(() => ModManager.PrepareImport(folder, file.Path), token);
+            bool viseScript = await Task.Run(() => LauncherMods.IsViseScriptPackage(file.Path), token);
+            ModInstallPlan plan;
+            if (viseScript)
+            {
+                if (viseFolder is not { } runner) throw new InvalidDataException("VISE runtime not detected for this launcher.");
+                plan = await Task.Run(() => LauncherMods.PrepareViseScriptImport(runner, file.Path, library.Scripts), token);
+            }
+            else
+            {
+                string target = library.ViceHook;
+                bool native = Path.GetExtension(file.Path).Equals(".asi", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(file.Path).Equals(".dll", StringComparison.OrdinalIgnoreCase);
+                if (Path.GetExtension(file.Path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                    native = (await Task.Run(() => ModManager.ReadArchive(File.ReadAllBytes(file.Path)), token)).Keys
+                        .Any(p => !p.Contains('/') && (p.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)));
+                if (native && viseFolder is { } runner && ViseManager.Inspect(runner).Enabled)
+                {
+                    if (viceHookInstalled)
+                    {
+                        var loader = new ComboBox { Header = "Load with", ItemsSource = new[] { "VISE", "ViceHook" }, SelectedIndex = 0 };
+                        var choice = new ContentDialog { XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Mod loader", Content = loader, PrimaryButtonText = "Continue", CloseButtonText = "Cancel" };
+                        using (token.Register(() => DispatcherQueue.TryEnqueue(() => choice.Hide())))
+                            if (await choice.ShowAsync() != ContentDialogResult.Primary) return;
+                        if (loader.SelectedIndex == 0) target = library.Plugins;
+                    }
+                    else target = library.Plugins;
+                }
+                plan = await Task.Run(() => ModManager.PrepareImport(target, file.Path), token);
+            }
             if (!await ConfirmModInstall(plan, token)) return;
             token.ThrowIfCancellationRequested();
             await Task.Run(() => modManager.Install(plan, token), token);
             await ReadModRows(token);
-            ModsNotice.Text = "Mod files installed successfully. Restart the game to load them. Lua scripts require ViceMenu.";
+            ModsNotice.Text = "Mod files installed successfully. Restart the game to load them.";
         });
     }
 
     private async void OpenModsFolder(object sender, RoutedEventArgs args)
     {
-        if (modsFolder is not { } folder) return;
+        if (managedModFolders is not { } library) return;
+        string folder = library.Root;
         await RunMods(_ =>
         {
             ModManager.CheckPath(folder);

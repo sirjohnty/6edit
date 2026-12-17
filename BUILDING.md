@@ -1,15 +1,15 @@
-# Building 6edit 0.5.1
+# Building 6edit 0.6.0
 
 Build on Windows x64 with the .NET SDK version pinned in [global.json](global.json) (10.0.405). Install that SDK on PATH. The first restore requires access to nuget.org. The desktop target is `net10.0-windows10.0.26100.0` / `win-x64`, using WinUI 3.
 
 ## Build a release folder
 
-Double-click `BUILD_6EDIT.bat` in the source folder. The default output is `artifacts/release/6edit-0.5.1`. The batch builds Release, checks the published files, and preserves existing settings and save protection records when updating a release folder. Close that copy of 6edit before updating it.
+Double-click `BUILD_6EDIT.bat` in the source folder. The default output is `artifacts/release/6edit-0.6.0`. The batch builds Release, checks the published files, and preserves existing settings and save protection records when updating a release folder. Close that copy of 6edit before updating it.
 
 To choose an output folder:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\build-to-folder.ps1 -Destination "C:\Builds\6edit-0.5.1"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\build-to-folder.ps1 -Destination "C:\Builds\6edit-0.6.0"
 ```
 
 The output contains `6edit.exe`, `6edit.ini` and `6edit-data`. Distribute the complete folder. This is a framework-dependent release: it does not bundle the shared runtimes. Users need the x64 .NET 10 Runtime, Windows App Runtime 2.7.2 (or a compatible servicing update), and Visual C++ v14 Redistributable. Download links are included in [Runtime-requirements.txt](src/SixEdit.Desktop/Runtime-requirements.txt) and the release folder. The SDK is only needed for building.
@@ -39,11 +39,15 @@ Runtime settings are stored in `6edit.ini`; records and backups remain under `6e
 
 ## Mods
 
-The Mods screen manages the selected launcher's ViceHook folder. It checks nearby larp/VODKA layouts and the documented VIctory/darner folders; custom or ambiguous layouts require a launcher folder configuration in `6edit.ini`. It does not search drives, execute launcher scripts to infer environment variables, or modify a runtime's own loader configuration. Select the folder the runtime actually loads.
+The Mods screen combines ViceHook plugins, ViceMenu Lua scripts, VISE plugins and VISE Luau entry scripts in one list. Each launcher has a `mods-<launcher name>` library beside `6edit.exe`, with `ViceHook`, `VISE/plugins` and `VISE/scripts` subfolders. Helper modules, sounds and other assets are preserved with their scripts and are not separate toggleable entries. Folder names are sanitized; colliding names get an identity suffix, and renaming a launcher retains its existing library.
+
+On startup, opening/refreshing Mods, and launching a game, 6edit scans each applicable launcher's known loader locations and adopts existing files into its library. It checks nearby larp/VODKA layouts and the documented VIctory/darner folders, plus VISE's runtime and configured relative `plugins_dir`/`scripts_dir`. This is bounded loader-folder discovery, not a recursive search of all game assets or drives. Framework bootstrap files, ViceHook/ViceMenu framework files and VISE framework components remain in their original locations. Unknown/ambiguous loader layouts require configuration in `6edit.ini`; launcher batch files are never executed to discover paths.
+
+Enabled mods are deployed as managed copies in the actual loader folders, because VISE restricts its paths to runtime subfolders. Disabling an entry updates the deployed copy while retaining supporting files. A later manual installation is adopted on the next scan. Changes made directly to a runtime copy are imported when the library has not also changed; conflicting edits stop deployment and preserve both versions. Locked-file/operation failures roll back completed runtime changes. Libraries are separated by launcher identity, and removing a launcher does not delete its library. Close the game before changing native plugins. 6edit does not execute mods itself or perform in-game verification.
 
 Install/Update downloads the latest stable x64 ViceHook ZIP from the official GitHub repository and checks its published SHA-256 before inspecting its native binaries. Only `bin/ViceHook.dll` and, when requested, `bin/ViceMenu.asi` are installed. No downloaded installer is run. Existing settings and disabled states are retained; replacing a different ViceHook fork is shown in the file replacement review, so keep a mod's required fork when applicable.
 
-Add mod accepts x64 `.asi`/`.dll`, standalone `.lua`, and ZIP packages with native plugins at the root or `scripts/<id>/main.lua`. A Lua folder or flat `main.lua` ZIP is also supported. ZIP traversal, symbolic links, case-insensitive duplicate paths, oversized packages, installers and bundled `ViceHook.dll` replacements are rejected. Existing INI files are preserved on import; Settings explicitly edits `ViceHook.ini` or `ViceMenu.ini` and detects concurrent changes. Previous overwritten files are retained under the store's `mod-history` folder. Enable/disable renames the native entry or Lua `main.lua` with a `.disabled` suffix; resources stay in place. Close the game before making changes and restart it afterward. The manager does not invoke mods or provide live game verification.
+Add mod accepts x64 `.asi`/`.dll`, standalone `.lua`/`.luau`, and ZIP packages. ViceMenu layouts include `scripts/<id>/main.lua`, a single Lua folder or flat `main.lua`. VISE script packages need a top-level `.luau` entry or `scripts/<name>.luau`, preserving `lib` modules and resource folders. VISE scripts require an enabled VISE runtime with its Luau plugin. Native plugins use VISE when it is the installed loader; if both frameworks are installed, the user chooses the loader. Mixed VISE script/native packages must be imported separately. ZIP traversal, symbolic links, case-insensitive duplicate paths, oversized packages, installers and bundled `ViceHook.dll` replacements are rejected. Existing INI files and disabled states (including `.disabled` directories) are preserved on import. Settings edits framework settings in place and detects concurrent changes; overwritten imports are retained under the store's `mod-history` folder.
 
 `ModManagerTests` use disposable folders, synthetic ZIP packages and a fake GitHub HTTP handler. They never install into a real runtime or execute downloaded code. Folder layouts and Lua package structure follow [ViceHook's documentation](https://github.com/0x000NULL/vicehook).
 

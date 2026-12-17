@@ -92,12 +92,12 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         CheckPath(folder);
         if (!Directory.Exists(folder)) return [];
         var result = new List<ManagedMod>();
-        void Add(string file, string type, string name)
+        void Add(string file, string type, string name, bool disabledFolder = false)
         {
             CheckPath(file);
             if (new FileInfo(file).Length > MaxBytes) throw new InvalidDataException("A mod entry is too large to inspect.");
             string entry = Path.GetRelativePath(folder, file).Replace('\\', '/');
-            bool enabled = !file.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".off", StringComparison.OrdinalIgnoreCase);
+            bool enabled = !disabledFolder && !file.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".off", StringComparison.OrdinalIgnoreCase);
             result.Add(new(name, type, entry, enabled, FileHash(file)));
         }
         int visited = 0;
@@ -109,7 +109,19 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             string ext = Path.GetExtension(active);
             if (ext.Equals(".asi", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dll", StringComparison.OrdinalIgnoreCase))
                 Add(file, ext.Equals(".asi", StringComparison.OrdinalIgnoreCase) ? "ASI plugin" : "DLL", active);
+            else if (ext.Equals(".luau", StringComparison.OrdinalIgnoreCase))
+                Add(file, "VISE script", active);
         }
+        string disabled = At(folder, ".disabled");
+        if (Directory.Exists(disabled))
+            foreach (string file in Directory.EnumerateFiles(disabled))
+            {
+                if (++visited > MaxFiles) throw new InvalidDataException("The mods folder contains too many entries.");
+                string name = Path.GetFileName(file);
+                string extension = Path.GetExtension(name).ToLowerInvariant();
+                if (extension is ".asi" or ".dll" or ".luau")
+                    Add(file, extension == ".luau" ? "VISE script" : extension == ".asi" ? "ASI plugin" : "DLL", name, disabledFolder: true);
+            }
         string scripts = At(folder, "scripts");
         if (Directory.Exists(scripts))
         {
@@ -136,11 +148,13 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         if (!File.Exists(from) || FileHash(from) != mod.Hash) throw new IOException("The mod changed. Refresh the list before changing it.");
         if (enabled == mod.Enabled) return;
         string active = Regex.Replace(mod.Entry, @"\.(disabled|off)$", "", RegexOptions.IgnoreCase);
+        if (active.StartsWith(".disabled/", StringComparison.OrdinalIgnoreCase)) active = active[10..];
         if (!(active.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || active.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) ||
+            !active.Contains('/') && active.EndsWith(".luau", StringComparison.OrdinalIgnoreCase) ||
             active.StartsWith("scripts/", StringComparison.OrdinalIgnoreCase) && active.EndsWith("/main.lua", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("This file is not a managed mod entry.");
         string to = At(folder, enabled ? active : active + ".disabled");
-        if (new[] { active, active + ".disabled", active + ".off" }.Select(name => At(folder, name))
+        if (new[] { active, active + ".disabled", active + ".off", ".disabled/" + active }.Select(name => At(folder, name))
             .Any(path => !path.Equals(from, StringComparison.OrdinalIgnoreCase) && (File.Exists(path) || Directory.Exists(path))))
             throw new IOException("Both enabled and disabled copies exist. Resolve the duplicate before changing it.");
         using (new FileStream(from, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
@@ -203,12 +217,13 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             _ = At(folder, entry.Key);
             if (!files.TryAdd(entry.Key, entry.Value)) throw new InvalidDataException("The mod package contains duplicate paths.");
         }
-        if (files.ContainsKey("main.lua"))
+        bool luauPackage = files.Keys.Any(p => !p.Contains('/') && p.EndsWith(".luau", StringComparison.OrdinalIgnoreCase));
+        if (!luauPackage && files.ContainsKey("main.lua"))
         {
             string id = Path.GetFileNameWithoutExtension(description);
             files = files.ToDictionary(p => $"scripts/{id}/{p.Key}", p => p.Value, StringComparer.OrdinalIgnoreCase);
         }
-        else if (!files.Keys.Any(p => !p.Contains('/') && (p.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) &&
+        else if (!luauPackage && !files.Keys.Any(p => !p.Contains('/') && (p.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))) &&
             !files.Keys.Any(p => p.StartsWith("scripts/", StringComparison.OrdinalIgnoreCase) && p.EndsWith("/main.lua", StringComparison.OrdinalIgnoreCase)))
         {
             // A single Lua folder can be packaged without the scripts/ prefix.
@@ -231,12 +246,13 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         }
         // An update never silently re-enables a previously disabled entry.
         foreach (string key in files.Keys.ToArray())
-            if (key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || key.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) || key.EndsWith("/main.lua", StringComparison.OrdinalIgnoreCase))
-                foreach (string suffix in new[] { ".disabled", ".off" })
-                    if (File.Exists(At(folder, key + suffix)))
+            if (key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || key.EndsWith(".asi", StringComparison.OrdinalIgnoreCase) || key.EndsWith("/main.lua", StringComparison.OrdinalIgnoreCase) ||
+                !key.Contains('/') && key.EndsWith(".luau", StringComparison.OrdinalIgnoreCase))
+                foreach (string disabledName in new[] { key + ".disabled", key + ".off", ".disabled/" + key })
+                    if (File.Exists(At(folder, disabledName)))
                     {
                         if (File.Exists(At(folder, key))) throw new IOException("Both enabled and disabled copies exist. Resolve the duplicate first.");
-                        files.Add(key + suffix, files[key]); files.Remove(key); break;
+                        files.Add(disabledName, files[key]); files.Remove(key); break;
                     }
         return Prepare(folder, files, description);
     }
@@ -285,7 +301,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
     public async Task<ViceHookRelease> LatestAsync(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/0x000NULL/vicehook/releases/latest");
-        request.Headers.UserAgent.ParseAdd("6edit/0.5.1");
+        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         byte[] json = await BoundedRead(response, 2 * 1024 * 1024, token);
@@ -320,7 +336,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         if (release.Download.AbsoluteUri != $"https://github.com/0x000NULL/vicehook/releases/download/{release.Tag}/{release.Name}")
             throw new InvalidDataException("Invalid ViceHook download address.");
         using var request = new HttpRequestMessage(HttpMethod.Get, release.Download);
-        request.Headers.UserAgent.ParseAdd("6edit/0.5.1");
+        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         byte[] bytes = await BoundedRead(response, 32 * 1024 * 1024, token);

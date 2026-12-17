@@ -130,7 +130,7 @@ public sealed class LibertyCityCatalogue(HttpClient? client = null)
         {
             if (!Allowed(uri, downloads)) throw new InvalidDataException("The catalogue download points to an unsupported host. Open the source page for manual installation.");
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd("6edit/0.5.1");
+            request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
             using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if ((int)response.StatusCode is >= 300 and <= 399 && response.Headers.Location is { } location) { uri = new Uri(uri, location); continue; }
             response.EnsureSuccessStatusCode();

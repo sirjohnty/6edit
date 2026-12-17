@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window
         RefreshGameVersions();
         UpdateReview();
         ready = true;
+        _ = ScanLauncherModsOnStartup();
         AppWindow.Changed += (_, args) =>
         {
             if ((args.DidPositionChange || args.DidSizeChange) && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })

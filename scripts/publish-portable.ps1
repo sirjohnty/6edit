@@ -29,6 +29,7 @@ foreach ($excluded in @('coreclr.dll','System.Private.CoreLib.dll','Microsoft.UI
 }
 Copy-Item -LiteralPath (Join-Path $root 'src/SixEdit.Desktop/6edit.ini') -Destination $staging
 Copy-Item -LiteralPath (Join-Path $root 'src/SixEdit.Desktop/Runtime-requirements.txt') -Destination $application
+Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $application 'Notices/THIRD_PARTY_NOTICES.md')
 if (($before | ConvertTo-Json) -cne (@(Get-Inputs) | ConvertTo-Json)) { throw 'Build inputs changed during publication' }
 $files = @(Get-ChildItem -File -Recurse -LiteralPath $staging | Sort-Object FullName | ForEach-Object {
     [ordered]@{path=$_.FullName.Substring($staging.Length+1); bytes=$_.Length; sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}

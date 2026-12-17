@@ -31,27 +31,43 @@ public sealed partial class MainWindow
         launcherButtons.Clear();
         foreach (var profile in store.Settings.GameVersions)
         {
-            var content = new StackPanel { Spacing = 16 };
-            content.Children.Add(new TextBlock { Text = profile.Name, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var launch = new Button { Content = "Launch", Tag = profile };
-            var saves = new Button { Content = "Saves", Tag = profile };
-            var mods = new Button { Content = "Mods", Tag = profile };
-            var configure = new Button { Content = "Configure", Tag = profile };
-            var remove = new Button { Content = "Remove", Tag = profile };
+            var content = new Grid { ColumnSpacing = 16 };
+            content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            var launch = new Button { Content = new SymbolIcon(Symbol.Play), Tag = profile, Style = (Style)LaunchPage.Resources["LauncherIconButtonStyle"] };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(launch, "Launch " + profile.Name);
+            ToolTipService.SetToolTip(launch, "Launch " + profile.Name);
+            // Compensate for the font's line spacing so the visible text aligns with the icon centers.
+            var name = new TextBlock { Text = profile.Name, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 2) };
+            Grid.SetColumn(name, 1);
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            var saves = CreateLauncherAction(profile, Symbol.Save, "Saves");
+            var mods = CreateLauncherAction(profile, Symbol.AllApps, "Mods");
+            var configure = CreateLauncherAction(profile, Symbol.Setting, "Configure");
+            var remove = CreateLauncherAction(profile, Symbol.Delete, "Remove");
+            actions.Children.Add(saves); actions.Children.Add(mods); actions.Children.Add(configure); actions.Children.Add(remove);
+            Grid.SetColumn(actions, 2);
             launch.Click += LaunchConfiguredGame;
             saves.Click += OpenGameSaves;
             mods.Click += OpenGameMods;
             configure.Click += ConfigureGameVersion;
             remove.Click += RemoveLauncher;
             launcherButtons.AddRange([launch, saves, mods, configure, remove]);
-            actions.Children.Add(launch); actions.Children.Add(saves); actions.Children.Add(mods); actions.Children.Add(configure); actions.Children.Add(remove);
-            content.Children.Add(actions);
+            content.Children.Add(launch); content.Children.Add(name); content.Children.Add(actions);
             var card = new Border { Style = (Style)LaunchPage.Resources["LauncherCardStyle"], Child = content };
             LauncherPanels.Children.Add(card);
         }
         RefreshModsLaunchers();
         UpdateLaunchControls();
+    }
+
+    private Button CreateLauncherAction(GameLaunchProfile profile, Symbol symbol, string action)
+    {
+        var button = new Button { Content = new SymbolIcon(symbol), Tag = profile, Style = (Style)LaunchPage.Resources["LauncherIconButtonStyle"] };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, action + " for " + profile.Name);
+        ToolTipService.SetToolTip(button, action);
+        return button;
     }
 
     private void UpdateLaunchControls()
@@ -120,9 +136,9 @@ public sealed partial class MainWindow
         {
             string? file = existing?.Executable ?? await PickLaunchFile();
             if (file is null) return;
-            var name = new TextBox { Header = "Version name", Text = existing?.Name ?? Path.GetFileNameWithoutExtension(file), MaxLength = 100 };
-            var executable = new TextBox { Header = "Launch file", Text = file, TextWrapping = TextWrapping.Wrap };
-            var working = new TextBox { Header = "Working folder", Text = existing?.WorkingDirectory ?? Path.GetDirectoryName(file)!, TextWrapping = TextWrapping.Wrap };
+            var name = new TextBox { Header = "Name", Text = existing?.Name ?? Path.GetFileNameWithoutExtension(file), MaxLength = 100 };
+            var executable = new TextBox { Header = "File to run", Text = file, TextWrapping = TextWrapping.Wrap };
+            var working = new TextBox { Header = "Folder", Text = existing?.WorkingDirectory ?? Path.GetDirectoryName(file)!, TextWrapping = TextWrapping.Wrap };
             var arguments = new TextBox { Header = "Arguments (optional)", Text = existing?.Arguments ?? "", MaxLength = 8192 };
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var browseFile = new Button { Content = "Browse file" };
@@ -207,13 +223,14 @@ public sealed partial class MainWindow
         catch (Exception ex) { LaunchNotice.Text = "The game version could not be removed. " + ex.Message; }
     }
 
-    private void LaunchConfiguredGame(object sender, RoutedEventArgs args)
+    private async void LaunchConfiguredGame(object sender, RoutedEventArgs args)
     {
         if (launchBusy || discovery is not null || LauncherFrom(sender) is not { } profile) return;
         launchBusy = true;
         UpdateLaunchControls();
         try
         {
+            await Task.Run(() => SixEdit.Infrastructure.ManagedLauncherMods.Synchronize(ModLibraryHome, profile));
             var start = GameLaunch.Prepare(profile);
             SixEdit.Infrastructure.LaunchedGameSession? game = null;
             try { game = new(profile, SixEdit.Infrastructure.LaunchedGameSession.Snapshot()); }
