@@ -87,7 +87,8 @@
             </Style>
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
-            <NavigationViewItem x:Name="LaunchNav" Content="Launcher" Icon="Play" Tag="launch"/>
+            <NavigationViewItem x:Name="LaunchNav" Content="Play" Icon="Play" Tag="launch"/>
+            <NavigationViewItem x:Name="LagerNav" Content="Lager" Icon="Play" Tag="lager" Visibility="Collapsed" IsEnabled="False"/>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
             <NavigationViewItem x:Name="ModsNav" Content="Mods" Icon="AllApps" Tag="mods"/>
         </NavigationView.MenuItems>

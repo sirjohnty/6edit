@@ -256,6 +256,19 @@ public class FoundationTests
     }
 
     [TestMethod]
+    [DataRow("data")]
+    [DataRow("Data")]
+    [DataRow("6edit-data")]
+    public void ApplicationSupportFoldersAreExcludedBeforeAStoreIsCreated(string name)
+    {
+        File.WriteAllText(Path.Combine(source, "6edit.exe"), "application fixture");
+        string support = Path.Combine(source, name);
+        Example(support);
+        Assert.ThrowsExactly<InvalidDataException>(() => reader.Discover(support, default));
+        Assert.AreEqual(0, reader.Discover(source, default).Count);
+    }
+
+    [TestMethod]
     public void StoreReopensWithSameIdentityAndEnforcesExclusiveOwnership()
     {
         Guid id;

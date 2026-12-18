@@ -451,7 +451,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             foreach (var item in written.AsEnumerable().Reverse())
             {
                 string path = At(plan.Folder, item.Name);
-                if (!File.Exists(path) || FileHash(path) != item.Hash) throw new IOException("Installation stopped after another program changed a file. Previous files are retained in 6edit-data/mod-history.");
+                if (!File.Exists(path) || FileHash(path) != item.Hash) throw new IOException("Installation stopped after another program changed a file. Previous files are retained in " + Path.Combine(dataFolder, "mod-history") + ".");
                 byte[]? original = originals[item.Name];
                 if (original is null) File.Delete(path); else File.WriteAllBytes(path, original);
             }

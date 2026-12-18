@@ -16,7 +16,7 @@ Get-FileHash -LiteralPath ".\6edit-0.6.0-win-x64.zip" -Algorithm SHA256
 
 Compare the result with the SHA-256 published by the maintainer for that exact asset. A matching hash establishes matching bytes, not that those bytes are harmless. A checksum supplied only inside the same download is not independent proof of authenticity. See [Microsoft's Get-FileHash documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash).
 
-Extract the whole archive. Check that it contains the executable, default INI and support files, without another person's save data, configured game paths or Xbox workspace. The release's `6edit-data/release-manifest.json`, when present, records payload hashes for comparison; it is an unsigned record and can be changed with the files.
+Extract the whole archive. Check that it contains the executable, default INI and support files, without another person's save data, configured game paths or Xbox workspace. The release's `data/release-manifest.json`, when present, records payload hashes for comparison; it is an unsigned record and can be changed with the files.
 
 ## 2. Scan the extracted files
 
@@ -68,7 +68,7 @@ Use a disposable Windows VM or test account first. Install the documented runtim
 
 Check that opening/cancelling dialogs changes no saves, removing a launcher leaves its game files intact, and save changes affect only the selected slot. Reopen changed saves to check readback. Verify that the previous bytes remain recoverable and that modifying a target after reviewing it causes the operation to stop.
 
-Observe file, process and network activity. Local operation should have an explainable relationship to the chosen game/save files, `6edit.ini`, and `6edit-data`. Treat unexpected access as something to investigate.
+Observe file, process and network activity. Local operation should have an explainable relationship to the chosen game/save files, `6edit.ini`, and `data`. Treat unexpected access as something to investigate.
 
 For Xbox, review before signing in or uploading: cloud operations affect real account storage. The code uses `profile.xboxlive.com` for account verification, `titlestorage.xboxlive.com` for the supported GTA VI storage scope, and HTTPS `*.blob.core.windows.net` destinations for storage-service upload URLs. Authentication can also involve Microsoft/Xbox services through the Xbox app. Inspect process ownership and request purpose when reviewing traffic. Do not publish tokens, signed headers or temporary signed upload URLs in reports.
 

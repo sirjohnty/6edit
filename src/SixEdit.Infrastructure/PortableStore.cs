@@ -27,10 +27,10 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     public static PortableStore Open(string executableFolder, bool compact = false)
     {
         string home = Path.GetFullPath(executableFolder);
-        var data = Path.Combine(home, compact ? "6edit-data" : "Data");
+        var data = Path.Combine(home, "data");
         if (compact)
         {
-            string previous = Path.Combine(home, "Data");
+            string previous = Path.Combine(home, "6edit-data");
             if (HasStore(previous))
             {
                 if (HasStore(data)) throw new InvalidDataException("Both data folders contain a store. Their records have been retained.");
@@ -38,7 +38,7 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
             }
         }
         // A directly copied upgrade can still open its original store. The batch
-        // migrates that store under 6edit-data/Store while holding ownership locks.
+        // migrates that store under data/Store while holding ownership locks.
         bool legacy = File.Exists(Path.Combine(data, "store.json")) ||
             File.Exists(Path.Combine(data, "initialising.json")) || File.Exists(Path.Combine(data, "catalogue.sqlite"));
         if (compact && !legacy) data = Path.Combine(data, "Store");

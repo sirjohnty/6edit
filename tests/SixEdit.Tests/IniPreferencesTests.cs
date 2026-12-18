@@ -195,18 +195,18 @@ public class IniPreferencesTests
     [TestMethod]
     public void CompactStoreCreatesOnlyPopulatedDirectoriesAndKeepsIniAtTheRoot()
     {
-        Directory.CreateDirectory(Path.Combine(App, "6edit-data"));
-        File.WriteAllText(Path.Combine(App, "6edit-data", "SixEdit.Desktop.dll"), "program fixture");
+        Directory.CreateDirectory(Path.Combine(App, "data"));
+        File.WriteAllText(Path.Combine(App, "data", "SixEdit.Desktop.dll"), "program fixture");
         using (var store = PortableStore.Open(App, compact: true))
         {
-            Assert.AreEqual(Path.Combine(App, "6edit-data", "Store"), store.DataFolder);
+            Assert.AreEqual(Path.Combine(App, "data", "Store"), store.DataFolder);
             Assert.AreEqual(0, store.PendingOperations().Count);
             Assert.AreEqual(0, Directory.GetDirectories(store.DataFolder).Length);
             store.Save(store.Settings with { Theme = "dark" });
         }
         Assert.IsTrue(File.Exists(Ini));
-        Assert.IsFalse(File.Exists(Path.Combine(App, "Data", "6edit.ini")));
-        Assert.IsFalse(File.Exists(Path.Combine(App, "6edit-data", "6edit.ini")));
+        Assert.IsFalse(File.Exists(Path.Combine(App, "data", "6edit.ini")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(App, "6edit-data")));
         using var reopened = PortableStore.Open(App, compact: true);
         Assert.AreEqual("dark", reopened.Settings.Theme);
         Assert.AreEqual(0, Directory.GetDirectories(reopened.DataFolder).Length);
@@ -222,14 +222,14 @@ public class IniPreferencesTests
             old.Save(old.Settings with { Theme = "light" });
         }
         using var migrated = PortableStore.Open(App, compact: true);
-        Assert.AreEqual(Path.Combine(App, "Data"), migrated.DataFolder);
+        Assert.AreEqual(Path.Combine(App, "data"), migrated.DataFolder);
         Assert.AreEqual(identity, migrated.Settings.StoreId);
         Assert.AreEqual("light", migrated.Settings.Theme);
         Assert.IsFalse(Directory.Exists(Path.Combine(App, "Data", "Store")));
     }
 
     [TestMethod]
-    public void RenamedReleaseReadsAnExistingDataStoreUntilTheBatchMovesIt()
+    public void RenamedReleaseReadsAnExistingSixEditDataStoreUntilTheBatchMovesIt()
     {
         Guid identity;
         using (var store = PortableStore.Open(App, compact: true))
@@ -237,13 +237,30 @@ public class IniPreferencesTests
             identity = store.Settings.StoreId;
             store.Save(store.Settings with { Theme = "dark" });
         }
-        Directory.Move(Path.Combine(App, "6edit-data"), Path.Combine(App, "Data"));
-        Directory.CreateDirectory(Path.Combine(App, "6edit-data"));
-        File.WriteAllText(Path.Combine(App, "6edit-data", "SixEdit.Desktop.dll"), "new program fixture");
+        Directory.Move(Path.Combine(App, "data"), Path.Combine(App, "6edit-data"));
+        Directory.CreateDirectory(Path.Combine(App, "data"));
+        File.WriteAllText(Path.Combine(App, "data", "SixEdit.Desktop.dll"), "new program fixture");
         using var reopened = PortableStore.Open(App, compact: true);
         Assert.AreEqual(identity, reopened.Settings.StoreId);
         Assert.AreEqual("dark", reopened.Settings.Theme);
-        Assert.AreEqual(Path.Combine(App, "Data", "Store"), reopened.DataFolder);
-        Assert.IsFalse(Directory.Exists(Path.Combine(App, "6edit-data", "Store")));
+        Assert.AreEqual(Path.Combine(App, "6edit-data", "Store"), reopened.DataFolder);
+        Assert.IsFalse(Directory.Exists(Path.Combine(App, "data", "Store")));
+    }
+
+    [TestMethod]
+    public void TwoPopulatedSupportFoldersAreRetainedRatherThanChoosingAStore()
+    {
+        using (var store = PortableStore.Open(App, compact: true))
+            store.Save(store.Settings with { Theme = "dark" });
+        string previous = Path.Combine(App, "6edit-data");
+        Directory.Move(Path.Combine(App, "data"), previous);
+        byte[] original = File.ReadAllBytes(Path.Combine(previous, "Store", "settings.json"));
+        string current = Directory.CreateDirectory(Path.Combine(App, "data", "Store")).FullName;
+        File.WriteAllText(Path.Combine(current, "store.json"), "another store");
+
+        Assert.ThrowsExactly<InvalidDataException>(() => PortableStore.Open(App, compact: true));
+
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(Path.Combine(previous, "Store", "settings.json")));
+        Assert.AreEqual("another store", File.ReadAllText(Path.Combine(current, "store.json")));
     }
 }

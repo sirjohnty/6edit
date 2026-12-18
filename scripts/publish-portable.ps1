@@ -7,7 +7,7 @@ if ($LASTEXITCODE) { throw 'Cannot identify source revision.' }
 $buildDir = Join-Path $artifacts "portable/$runId"
 $staging = Join-Path $buildDir 'unpublished'
 $payload = Join-Path $buildDir 'win-x64'
-$application = Join-Path $staging '6edit-data'
+$application = Join-Path $staging 'data'
 New-Item -ItemType Directory $application -Force | Out-Null
 function Get-Inputs {
     $inputs = @('global.json','Directory.Build.props','SixEdit.slnx','NuGet.Config')

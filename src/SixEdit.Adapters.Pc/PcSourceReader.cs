@@ -99,7 +99,7 @@ public sealed partial class PcSourceReader(string appData) : IPcSourceReader, IO
         File.Exists(Path.Combine(folder.FullName, "catalogue.sqlite")) ||
         File.Exists(Path.Combine(folder.FullName, "SixEdit.slnx")) ||
         File.Exists(Path.Combine(folder.FullName, "6edit_Documentation.docx")) ||
-        ((folder.Name.Equals("Data", StringComparison.OrdinalIgnoreCase) ||
+        ((folder.Name.Equals("data", StringComparison.OrdinalIgnoreCase) ||
           folder.Name.Equals("6edit-data", StringComparison.OrdinalIgnoreCase)) && folder.Parent is { } parent &&
          File.Exists(Path.Combine(parent.FullName, "6edit.exe")));
 

@@ -22,7 +22,7 @@ public class DiscordPresenceTests
     }
 
     [TestMethod]
-    public void DefaultPresenceOmitsLauncherLabelAndRetainsElapsedTime()
+    public void GamePresenceOmitsLauncherLabelAndRetainsElapsedTime()
     {
         using var json = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(DiscordPresence.Activity(1700000000, "test")));
         var args = json.RootElement.GetProperty("args");
@@ -41,13 +41,16 @@ public class DiscordPresenceTests
         using var presence = new DiscordPresence(_ => { connections++; throw new IOException(); });
         await presence.RunAsync("", 1);
         await presence.RunAsync("not-a-discord-id", 1);
+        await presence.RunAsync("", null);
         Assert.AreEqual(0, connections);
         Assert.IsFalse(DiscordPresence.ValidApplicationId("12345678901234567\n"));
         Assert.IsTrue(DiscordPresence.ValidApplicationId("123456789012345678"));
     }
 
     [TestMethod]
-    public async Task HandshakeActivityPingAndDisconnectUseLocalIpcOnly()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task HandshakeActivityPingAndDisconnectUseLocalIpcOnly(bool playing)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         string name = "SixEdit-discord-test-" + Guid.NewGuid().ToString("N");
@@ -58,7 +61,7 @@ public class DiscordPresenceTests
             await client.ConnectAsync(token);
             return client;
         });
-        var running = presence.RunAsync("123456789012345678", 123);
+        var running = presence.RunAsync("123456789012345678", playing ? 123L : null);
         await server.WaitForConnectionAsync(timeout.Token);
         var handshake = await Read(server, timeout.Token);
         Assert.AreEqual(0, handshake.Opcode);
@@ -74,8 +77,9 @@ public class DiscordPresenceTests
         {
             Assert.AreEqual("SET_ACTIVITY", json.RootElement.GetProperty("cmd").GetString());
             var published = json.RootElement.GetProperty("args").GetProperty("activity");
-            Assert.AreEqual("Playing GTA VI", published.GetProperty("details").GetString());
-            Assert.AreEqual(123L, published.GetProperty("timestamps").GetProperty("start").GetInt64());
+            Assert.AreEqual(playing ? "Playing GTA VI" : "In the launcher", published.GetProperty("details").GetString());
+            if (playing) Assert.AreEqual(123L, published.GetProperty("timestamps").GetProperty("start").GetInt64());
+            else Assert.IsFalse(published.TryGetProperty("timestamps", out _));
             Assert.IsFalse(published.TryGetProperty("state", out _));
         }
         byte[] ping = "ping-test"u8.ToArray();

@@ -12,7 +12,7 @@ public sealed class DiscordPresence(Func<CancellationToken, Task<Stream>>? conne
     public static bool ValidApplicationId(string? value) => value is { Length: >= 17 and <= 20 } &&
         value.All(char.IsAsciiDigit) && ulong.TryParse(value, out ulong id) && id != 0;
 
-    public Task RunAsync(string applicationId, long startedAt) => Task.Run(async () =>
+    public Task RunAsync(string applicationId, long? startedAt) => Task.Run(async () =>
     {
         if (!ValidApplicationId(applicationId)) return;
         while (!stop.IsCancellationRequested)
@@ -46,14 +46,16 @@ public sealed class DiscordPresence(Func<CancellationToken, Task<Stream>>? conne
                 throw new IOException("Discord rejected the presence update.");
         }
     }
-    internal static object Activity(long startedAt, string nonce) => new
+    internal static object Activity(long? startedAt, string nonce)
     {
-        cmd = "SET_ACTIVITY", args = new
+        var activity = new Dictionary<string, object>
         {
-            pid = Environment.ProcessId,
-            activity = new { type = 0, details = "Playing GTA VI", timestamps = new { start = startedAt } }
-        }, nonce
-    };
+            ["type"] = 0,
+            ["details"] = startedAt.HasValue ? "Playing GTA VI" : "In the launcher"
+        };
+        if (startedAt is { } start) activity["timestamps"] = new { start };
+        return new { cmd = "SET_ACTIVITY", args = new { pid = Environment.ProcessId, activity }, nonce };
+    }
     private static async Task<NamedPipeClientStream> Connect(CancellationToken token)
     {
         for (int index = 0; index < 10; index++)

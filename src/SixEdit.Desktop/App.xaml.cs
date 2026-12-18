@@ -16,9 +16,11 @@ public partial class App : Microsoft.UI.Xaml.Application
         try
         {
             var location = new DirectoryInfo(AppContext.BaseDirectory);
-            string home = location.Name is "6edit-data" or "Data" ? location.Parent!.FullName :
-                location.Name == "Application" && (location.Parent?.Name is "6edit-data" or "Data")
-                    ? location.Parent.Parent!.FullName : location.FullName;
+            static bool IsSupportFolder(DirectoryInfo? folder) => folder is not null &&
+                (folder.Name.Equals("data", StringComparison.OrdinalIgnoreCase) || folder.Name.Equals("6edit-data", StringComparison.OrdinalIgnoreCase));
+            string home = IsSupportFolder(location) ? location.Parent!.FullName :
+                location.Name == "Application" && IsSupportFolder(location.Parent)
+                    ? location.Parent!.Parent!.FullName : location.FullName;
             var store = PortableStore.Open(home, compact: true);
             var reader = new SaveSourceReader(new PcSourceReader(store.DataFolder), store);
             var session = new SaveSession(reader);

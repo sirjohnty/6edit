@@ -33,6 +33,18 @@ public class ReplacementTests
     }
 
     [TestMethod]
+    [DataRow("data")]
+    [DataRow("data/Store")]
+    [DataRow("Data/Store")]
+    [DataRow("6edit-data/Store")]
+    public void QualificationFolderIsUnchangedByTheSupportFolderLayout(string layout)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "6edit-review");
+        string store = Path.Combine(root, "win-x64", layout.Replace('/', Path.DirectorySeparatorChar));
+        Assert.AreEqual(Path.Combine(root, "replacement-test-data", "7952987A", "saves"), ReplacementWorkspace.Saves(store));
+    }
+
+    [TestMethod]
     public void ReplaceRealManualSlotPreservesOtherSlotsAndRejectsStaleOrCorruptInputs()
     {
         string? supplied = Environment.GetEnvironmentVariable("SIXEDIT_REPLACEMENT_INPUT");

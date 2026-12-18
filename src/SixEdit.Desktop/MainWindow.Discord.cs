@@ -31,13 +31,14 @@ public sealed partial class MainWindow
     }
     private void RefreshDiscordPresence()
     {
-        var game = store.Settings.DiscordRichPresence ? launchedGames.LastOrDefault() : null;
-        if (game == presenceGame && (game is null || discordPresence is not null)) return;
+        bool enabled = store.Settings.DiscordRichPresence && DiscordPresence.ValidApplicationId(store.Settings.DiscordApplicationId);
+        var game = enabled ? launchedGames.LastOrDefault() : null;
+        if (enabled && discordPresence is not null && game == presenceGame) return;
         discordPresence?.Dispose(); discordPresence = null;
         presenceGame = game;
-        if (game is null || !DiscordPresence.ValidApplicationId(store.Settings.DiscordApplicationId)) return;
+        if (!enabled) return;
         discordPresence = new();
-        _ = discordPresence.RunAsync(store.Settings.DiscordApplicationId, game.StartedAt);
+        _ = discordPresence.RunAsync(store.Settings.DiscordApplicationId, game?.StartedAt);
     }
     private async Task TrackLaunchedGame(LaunchedGameSession game)
     {

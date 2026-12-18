@@ -6,16 +6,16 @@ $payload = (Resolve-Path -LiteralPath $Candidate).Path
 $exe = Join-Path $payload '6edit.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Candidate executable missing' }
 # This test owns a new process and an isolated copy, never an existing user store.
-if ((Test-Path -LiteralPath (Join-Path $payload 'Data/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload 'Data/Store/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload '6edit-data/Store/store.json'))) { throw 'Select a pristine distribution folder.' }
+if ((Test-Path -LiteralPath (Join-Path $payload 'data/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload 'data/Store/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload '6edit-data/Store/store.json')) -or (Test-Path -LiteralPath (Join-Path $payload '6edit-data/store.json'))) { throw 'Select a pristine distribution folder.' }
 $artifacts = & (Join-Path $PSScriptRoot '../scripts/get-artifacts-path.ps1')
 $run = (New-Item -ItemType Directory -Path (Join-Path $artifacts "native-checks/$([Guid]::NewGuid())")).FullName
 $copy = (New-Item -ItemType Directory -Path (Join-Path $run 'payload')).FullName
 Get-ChildItem -LiteralPath $payload | Copy-Item -Destination $copy -Recurse
-$testExecutable = Join-Path $copy '6edit-data/6edit.exe'
-$testStore = Join-Path $copy '6edit-data/Store'
+$testExecutable = Join-Path $copy 'data/6edit.exe'
+$testStore = Join-Path $copy 'data/Store'
 if (!(Test-Path -LiteralPath $testExecutable)) {
-    $testExecutable = Join-Path $copy 'Data/6edit.exe'
-    $testStore = Join-Path $copy 'Data/Store'
+    $testExecutable = Join-Path $copy '6edit-data/6edit.exe'
+    $testStore = Join-Path $copy '6edit-data/Store'
 }
 if (!(Test-Path -LiteralPath $testExecutable)) {
     $testExecutable = Join-Path $copy 'Data/Application/6edit.exe'

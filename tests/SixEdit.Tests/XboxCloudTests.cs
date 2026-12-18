@@ -94,7 +94,7 @@ public class XboxCloudTests
     public async Task ImportIsPristineEditsAreSeparateAndUploadPreservesOrderNamesAndUnknownFiles()
     {
         var (folder, profile) = await Import();
-        StringAssert.Contains(folder, Path.Combine("6edit-data", "temp", "xbox-import"));
+        StringAssert.Contains(folder, Path.Combine("data", "temp", "xbox-import"));
         Assert.IsTrue(store.XboxSourceName(folder).Contains("Test account", StringComparison.Ordinal));
         Assert.AreEqual(2, profile.Slots.Count(s => s.State == SlotState.Present));
         Assert.IsFalse(store.CanReplace(profile, profile.Slots[2]));

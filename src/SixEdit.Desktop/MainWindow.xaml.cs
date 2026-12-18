@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window
         this.modManager = modManager;
         frameworkUpdates = new(modManager.LatestAsync, viseManager.LatestAsync, frameworkCheckLifetime.Token);
         InitializeComponent();
+        string home = store is SixEdit.Infrastructure.PortableStore portable ? portable.HomeFolder : AppContext.BaseDirectory;
+        LagerNav.Visibility = Directory.Exists(Path.Combine(home, "lager")) ? Visibility.Visible : Visibility.Collapsed;
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
         Shell.KeyboardAccelerators.Add(cancel);
@@ -37,6 +39,7 @@ public sealed partial class MainWindow : Window
         RefreshGameVersions();
         UpdateReview();
         ready = true;
+        RefreshDiscordPresence();
         _ = ScanLauncherModsOnStartup();
         AppWindow.Changed += (_, args) =>
         {
@@ -91,7 +94,7 @@ public sealed partial class MainWindow : Window
         bool saves = Equals(item.Tag, "saves");
         bool launch = Equals(item.Tag, "launch");
         bool mods = Equals(item.Tag, "mods");
-        SavesHeading.Text = saves ? "Saves" : launch ? "Launcher" : mods ? "Mods" : Equals(item.Tag, "about") ? "About" : "Settings";
+        SavesHeading.Text = saves ? "Saves" : launch ? "Play" : mods ? "Mods" : Equals(item.Tag, "about") ? "About" : "Settings";
         SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
         LaunchPage.Visibility = launch ? Visibility.Visible : Visibility.Collapsed;
         ModsPage.Visibility = mods ? Visibility.Visible : Visibility.Collapsed;

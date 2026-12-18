@@ -71,8 +71,8 @@ function Remove-EmptyDirectory([string]$path) {
 try {
     Assert-OrdinaryPath $destination
     $executable = Join-Path $destination '6edit.exe'
-    $data = Join-Path $destination '6edit-data'
-    $previousData = Join-Path $destination 'Data'
+    $data = Join-Path $destination 'data'
+    $previousData = Join-Path $destination '6edit-data'
     $store = Join-Path $data 'Store'
     $oldApplication = Join-Path $data 'Application'
     $running = Get-Process -Name '6edit' -ErrorAction SilentlyContinue |
@@ -119,8 +119,8 @@ try {
         $target = [IO.Path]::GetFullPath((Join-Path $destination $entry.path))
         if (!$target.StartsWith($destination + '\', [StringComparison]::OrdinalIgnoreCase) -or
             ($entry.path -notin @('6edit.exe','6edit.ini') -and
-             $entry.path -notmatch '^(?i:6edit-data[\\/])') -or
-            $entry.path -match '^(?i:6edit-data[\\/](Store|Application|originals|backups|operations|staging|cache|logs)([\\/]|$)|6edit-data[\\/](store|settings|catalogue|initial|prepared-store))') {
+             $entry.path -notmatch '^(?i:data[\\/])') -or
+            $entry.path -match '^(?i:data[\\/](Store|Application|originals|backups|operations|staging|cache|logs)([\\/]|$)|data[\\/](store|settings|catalogue|initial|prepared-store))') {
             throw 'Unexpected release output path.'
         }
         Assert-OrdinaryPath $target
@@ -134,10 +134,10 @@ try {
     Assert-OrdinaryPath $archive
     [IO.Directory]::CreateDirectory($archive) | Out-Null
     $prepared = Join-Path $archive 'new-data'
-    Copy-Item -LiteralPath (Join-Path $payload '6edit-data') -Destination $prepared -Recurse
-    $programFiles = @($manifest.payload | Where-Object path -match '^(?i:6edit-data[\\/])')
+    Copy-Item -LiteralPath (Join-Path $payload 'data') -Destination $prepared -Recurse
+    $programFiles = @($manifest.payload | Where-Object path -match '^(?i:data[\\/])')
     foreach ($entry in $programFiles) {
-        if ((Get-FileHash -LiteralPath (Join-Path $prepared $entry.path.Substring('6edit-data/'.Length))).Hash -ne $entry.sha256) {
+        if ((Get-FileHash -LiteralPath (Join-Path $prepared $entry.path.Substring('data/'.Length))).Hash -ne $entry.sha256) {
             throw 'Prepared program copy failed verification.'
         }
     }
@@ -181,7 +181,7 @@ try {
     if (Test-Path -LiteralPath $oldApplication) { Move-Tracked $oldApplication (Join-Path $archive 'previous-application') }
 
     foreach ($entry in $programFiles) {
-        $relative = $entry.path.Substring('6edit-data/'.Length)
+        $relative = $entry.path.Substring('data/'.Length)
         $target = Join-Path $data $relative
         if (Test-Path -LiteralPath $target) { Move-Tracked $target (Join-Path $archive ('previous-data/' + $relative)) }
         [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
@@ -214,8 +214,8 @@ try {
     }
     Write-Host ""
     Write-Host "Build ready at $executable"
-    Write-Host "Program files are in 6edit-data. Persistent records are in 6edit-data\Store."
-    Write-Host "Shared runtime requirements are in 6edit-data\Runtime-requirements.txt"
+    Write-Host "Program files are in data. Persistent records are in data\Store."
+    Write-Host "Shared runtime requirements are in data\Runtime-requirements.txt"
     Write-Host "Previous program files are retained in $archive"
 }
 catch {

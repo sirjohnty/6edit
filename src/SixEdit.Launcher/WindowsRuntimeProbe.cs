@@ -28,7 +28,7 @@ internal sealed class WindowsRuntimeProbe(string folder) : IRuntimeProbe
             return new("Architecture", "Run the Windows x64 release of 6edit.");
         string bootstrap = Path.Combine(folder, "Microsoft.WindowsAppRuntime.Bootstrap.dll");
         if (!File.Exists(bootstrap) || !File.Exists(Path.Combine(folder, "6edit.exe")))
-            return new("Incomplete release", "6edit's program files are missing. Extract the entire release ZIP and run the 6edit.exe beside 6edit.ini and 6edit-data.");
+            return new("Incomplete release", "6edit's program files are missing. Extract the entire release ZIP and run the 6edit.exe beside 6edit.ini and data.");
 
         // Loading from System32 checks the x64 runtime actually available to this
         // process, without assuming that a registry entry proves a usable install.

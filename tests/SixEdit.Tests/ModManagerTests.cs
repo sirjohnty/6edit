@@ -14,7 +14,7 @@ public class ModManagerTests
 {
     private DirectoryInfo temporary = null!;
     private string Mods => Path.Combine(temporary.FullName, "mods");
-    private string Data => Path.Combine(temporary.FullName, "6edit-data");
+    private string Data => Path.Combine(temporary.FullName, "data");
     private ModManager Manager => new(Data);
     private static byte[] Native => File.ReadAllBytes(typeof(ModManager).Assembly.Location);
     [TestInitialize] public void Start() => temporary = Directory.CreateTempSubdirectory("SixEdit-mod-manager-");
