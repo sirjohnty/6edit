@@ -11,6 +11,21 @@ namespace SixEdit.Desktop;
 
 public sealed partial class MainWindow : Window
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+    private const int MinimumWindowWidth = 400;
+    private const int MinimumWindowHeight = 480;
+
+    private void ApplyMinimumWindowSize()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        double scale = Math.Max(96, GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96d;
+        int width = (int)Math.Ceiling(MinimumWindowWidth * scale);
+        int height = (int)Math.Ceiling(MinimumWindowHeight * scale);
+        if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
+        if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
+    }
+
     public SavesViewModel Model { get; }
     private readonly IPreferencesStore store;
     private readonly IOperationReview operations;
@@ -27,6 +42,12 @@ public sealed partial class MainWindow : Window
         this.modManager = modManager;
         frameworkUpdates = new(modManager.LatestAsync, viseManager.LatestAsync, frameworkCheckLifetime.Token);
         InitializeComponent();
+        ApplyMinimumWindowSize();
+        Shell.Loaded += (_, _) => StabilizeNavigationContent();
+        void SizeLogo(bool expanded) => SidebarLogo.Width = SidebarLogo.Height = expanded ? 96 : 28;
+        SizeLogo(Shell.IsPaneOpen);
+        Shell.PaneOpening += (_, _) => SizeLogo(true);
+        Shell.PaneClosing += (_, _) => SizeLogo(false);
         string home = store is SixEdit.Infrastructure.PortableStore portable ? portable.HomeFolder : AppContext.BaseDirectory;
         LagerNav.Visibility = Directory.Exists(Path.Combine(home, "lager")) ? Visibility.Visible : Visibility.Collapsed;
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
@@ -36,13 +57,14 @@ public sealed partial class MainWindow : Window
         DiscordPresenceToggle.IsOn = store.Settings.DiscordRichPresence;
         RestoreBounds();
         Notice.Text = initialNotice ?? "";
+        RegisterBundledLager();
         RefreshGameVersions();
         UpdateReview();
         ready = true;
         RefreshDiscordPresence();
-        _ = ScanLauncherModsOnStartup();
         AppWindow.Changed += (_, args) =>
         {
+            if (args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange) ApplyMinimumWindowSize();
             if ((args.DidPositionChange || args.DidSizeChange) && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
                 normalBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, false);
         };
@@ -79,8 +101,9 @@ public sealed partial class MainWindow : Window
         var area = bounds is null ? DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary) :
             DisplayArea.GetFromPoint(new PointInt32(bounds.X, bounds.Y), DisplayAreaFallback.Nearest);
         var available = area.WorkArea;
-        int w = Math.Clamp(bounds?.Width ?? 1180, Math.Min(400, available.Width), available.Width);
-        int h = Math.Clamp(bounds?.Height ?? 780, Math.Min(300, available.Height), available.Height);
+        double scale = Math.Max(96, GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96d;
+        int w = Math.Clamp(bounds?.Width ?? 1180, Math.Min((int)Math.Ceiling(MinimumWindowWidth * scale), available.Width), available.Width);
+        int h = Math.Clamp(bounds?.Height ?? 780, Math.Min((int)Math.Ceiling(MinimumWindowHeight * scale), available.Height), available.Height);
         int x = Math.Clamp(bounds?.X ?? available.X + (available.Width - w) / 2, available.X, available.X + available.Width - w);
         int y = Math.Clamp(bounds?.Y ?? available.Y + (available.Height - h) / 2, available.Y, available.Y + available.Height - h);
         AppWindow.MoveAndResize(new RectInt32(x, y, w, h));

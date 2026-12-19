@@ -4,7 +4,7 @@
     xmlns:core="using:SixEdit.Core"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <NavigationView x:Name="Shell" RequestedTheme="Dark" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
-        PaneDisplayMode="Auto" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
+        PaneDisplayMode="Auto" CompactModeThresholdWidth="0" OpenPaneLength="176" IsPaneOpen="True" SelectionChanged="Navigate">
         <NavigationView.PaneToggleButtonStyle>
             <Style TargetType="Button" BasedOn="{StaticResource PaneToggleButtonStyle}">
                 <Setter Property="Template">
@@ -88,11 +88,26 @@
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
             <NavigationViewItem x:Name="LaunchNav" Content="Play" Icon="Play" Tag="launch"/>
-            <NavigationViewItem x:Name="LagerNav" Content="Lager" Icon="Play" Tag="lager" Visibility="Collapsed" IsEnabled="False"/>
+            <NavigationViewItem x:Name="LagerNav" Content="Lager" Tag="lager" Visibility="Collapsed" IsEnabled="False">
+                <NavigationViewItem.Icon>
+                    <PathIcon Data="F0 M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 Z M12,6 A6,6 0 1 1 12,18 A6,6 0 1 1 12,6 Z M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z M12,10.5 A1.5,1.5 0 1 1 12,13.5 A1.5,1.5 0 1 1 12,10.5 Z"/>
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
             <NavigationViewItem x:Name="ModsNav" Content="Mods" Icon="AllApps" Tag="mods"/>
         </NavigationView.MenuItems>
         <NavigationView.FooterMenuItems>
+            <NavigationViewItem Height="96" Margin="0,0,0,8" Padding="0" HorizontalContentAlignment="Stretch"
+                SelectsOnInvoked="False" IsTabStop="False" IsHitTestVisible="False">
+                <NavigationViewItem.Template>
+                    <ControlTemplate TargetType="NavigationViewItem">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+                    </ControlTemplate>
+                </NavigationViewItem.Template>
+                <Image x:Name="SidebarLogo" Source="ms-appx:///Assets/icon.png" Width="96" Height="96"
+                    HorizontalAlignment="Center" Stretch="Uniform" IsHitTestVisible="False"
+                    AutomationProperties.Name="6edit"/>
+            </NavigationViewItem>
             <NavigationViewItem x:Name="AboutNav" Content="About" Tag="about">
                 <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon>
             </NavigationViewItem>
@@ -118,8 +133,12 @@
                             <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
                         </Style>
                     </StackPanel.Resources>
-                    <Button x:Name="AddLauncherButton" Content="Add launcher" Click="AddLauncher"/>
-                    <StackPanel x:Name="LauncherPanels" Spacing="16"/>
+                    <StackPanel x:Name="LauncherPanels" Spacing="16" Visibility="Collapsed"/>
+                    <Button x:Name="AddLauncherButton" Click="AddLauncher" Width="32" Height="32" Padding="0" Margin="1,0,0,0"
+                        HorizontalAlignment="Left" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Add launcher" ToolTipService.ToolTip="Add launcher">
+                        <FontIcon Glyph="&#xE710;" FontSize="16"/>
+                    </Button>
                     <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SavesPage" Spacing="16">
@@ -304,9 +323,6 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
-            <Image Source="ms-appx:///Assets/icon.png" Width="96" Height="96" Margin="0,20,24,0"
-                HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
-                Stretch="Uniform" AutomationProperties.Name="6edit"/>
         </Grid>
     </NavigationView>
 </Window>

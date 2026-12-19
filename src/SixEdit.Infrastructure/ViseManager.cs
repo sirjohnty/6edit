@@ -13,7 +13,7 @@ public sealed class ViseManager(HttpClient? client = null)
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(90) };
     private HttpClient Client => client ?? Http;
-    private static readonly string[] RunnerNames = ["larp.exe", "larpcity.exe", "vodka.exe", "victory.exe", "revictory.exe", "darner.exe", "foxhound.exe", "vesper.exe", "aura.exe", "jaxe.exe", "sousa.exe", "minixs.exe", "dilih.exe"];
+    private static readonly string[] RunnerNames = ["lager.exe", "larp.exe", "larpcity.exe", "vodka.exe", "victory.exe", "revictory.exe", "darner.exe", "foxhound.exe", "vesper.exe", "aura.exe", "jaxe.exe", "sousa.exe", "minixs.exe", "dilih.exe"];
     public static bool IsRunnerFolder(string folder)
     {
         ModManager.CheckPath(folder);

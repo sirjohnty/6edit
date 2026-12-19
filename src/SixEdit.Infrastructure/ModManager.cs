@@ -57,6 +57,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
     public static string? FindFolder(GameLaunchProfile profile)
     {
         if (!string.IsNullOrEmpty(profile.ModsDirectory)) { CheckPath(profile.ModsDirectory); return profile.ModsDirectory; }
+        if (LauncherFolders.Configured(profile, "modsDir") is { } configured) return configured;
         string work = Path.GetFullPath(profile.WorkingDirectory);
         CheckPath(work);
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -64,13 +65,14 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         var candidates = new List<string>();
         bool larp = executable == "larp" || File.Exists(Path.Combine(work, "bin", "larp.exe")) || File.Exists(Path.Combine(work, "larp.exe"));
         bool vodka = executable == "vodka" || File.Exists(Path.Combine(work, "vodka.exe"));
-        if (larp || vodka)
+        bool lager = executable == "lager" || File.Exists(Path.Combine(work, "lager.exe"));
+        if (larp || vodka || lager)
         {
-            string loader = executable is "larp" or "vodka" ? Path.GetDirectoryName(profile.Executable)! : work;
+            string loader = executable is "larp" or "vodka" or "lager" ? Path.GetDirectoryName(profile.Executable)! : work;
             if (new DirectoryInfo(loader).Name.Equals("bin", StringComparison.OrdinalIgnoreCase)) candidates.Add(Path.Combine(Directory.GetParent(loader)!.FullName, "mods"));
             candidates.Add(Path.Combine(loader, "mods"));
             if (larp && loader == work) candidates.Add(Path.Combine(work, "bin", "mods"));
-            candidates.Add(Path.Combine(local, vodka ? "VODKA" : "larp", "mods"));
+            if (!lager) candidates.Add(Path.Combine(local, vodka ? "VODKA" : "larp", "mods"));
             if (Environment.GetEnvironmentVariable("LARP_MODS_DIR") is { Length: > 0 } custom && Path.IsPathFullyQualified(custom)) candidates.Add(custom);
         }
         else if (executable.Contains("victory") || executable == "foxhound") candidates.Add(Path.Combine(local, "victory", "mods"));

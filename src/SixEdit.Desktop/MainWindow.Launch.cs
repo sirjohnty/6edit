@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     private bool launchBusy;
     private readonly List<Button> launcherButtons = [];
     private Guid? selectedLauncherId;
+    private Guid? bundledLagerId;
     private GameLaunchProfile? SelectedGameVersion => store.Settings.GameVersions.FirstOrDefault(p => p.Id == selectedLauncherId);
 
     private GameLaunchProfile? LauncherFrom(object sender)
@@ -22,6 +23,26 @@ public sealed partial class MainWindow
         return SelectedGameVersion;
     }
 
+    private void RegisterBundledLager()
+    {
+        try
+        {
+            var profile = SixEdit.Infrastructure.BundledLager.Find(ApplicationHome, store.Settings.GameVersions);
+            if (profile is null) return;
+            if (!store.Settings.GameVersions.Any(existing => existing.Id == profile.Id))
+            {
+                if (store.Settings.GameVersions.Length >= 32)
+                {
+                    LaunchNotice.Text = "Remove a launcher to add the bundled Lager installation (32 launcher limit).";
+                    return;
+                }
+                store.Save(store.Settings with { GameVersions = store.Settings.GameVersions.Prepend(profile).ToArray() });
+            }
+            bundledLagerId = profile.Id;
+        }
+        catch (Exception ex) { LaunchNotice.Text = "Lager could not be added automatically. " + ex.Message; }
+    }
+
     private void RefreshGameVersions(Guid? selected = null)
     {
         selected ??= SelectedGameVersion?.Id;
@@ -29,7 +50,7 @@ public sealed partial class MainWindow
             ?? store.Settings.GameVersions.FirstOrDefault()?.Id;
         LauncherPanels.Children.Clear();
         launcherButtons.Clear();
-        foreach (var profile in store.Settings.GameVersions)
+        foreach (var profile in store.Settings.GameVersions.OrderByDescending(profile => profile.Id == bundledLagerId))
         {
             var content = new Grid { ColumnSpacing = 16 };
             content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -58,6 +79,7 @@ public sealed partial class MainWindow
             var card = new Border { Style = (Style)LaunchPage.Resources["LauncherCardStyle"], Child = content };
             LauncherPanels.Children.Add(card);
         }
+        LauncherPanels.Visibility = LauncherPanels.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RefreshModsLaunchers();
         UpdateLaunchControls();
     }
@@ -106,7 +128,14 @@ public sealed partial class MainWindow
         LaunchNotice.Text = "Looking for saves…";
         try
         {
-            if (!await LoadPcSaves(profile.WorkingDirectory, current.Token)) { LaunchNotice.Text = ""; return; }
+            string? folder = SixEdit.Infrastructure.LauncherFolders.Saves(profile);
+            if (folder is null)
+            {
+                var picker = new FolderPicker(AppWindow.Id) { Title = "Choose this launcher's save folder" };
+                folder = (await picker.PickSingleFolderAsync())?.Path;
+                if (folder is null) { LaunchNotice.Text = ""; return; }
+            }
+            if (!await LoadPcSaves(folder, current.Token)) { LaunchNotice.Text = ""; return; }
             LaunchNotice.Text = Notice.Text = "";
             Shell.SelectedItem = SavesNav;
         }
@@ -125,7 +154,26 @@ public sealed partial class MainWindow
 
     private async void ConfigureGameVersion(object sender, RoutedEventArgs args)
     {
-        if (LauncherFrom(sender) is { } profile) await ConfigureVersion(profile);
+        if (launchBusy || discovery is not null || LauncherFrom(sender) is not { } profile) return;
+        if (profile.Id == bundledLagerId)
+        {
+            try
+            {
+                string folder = Path.Combine(ApplicationHome, "lager");
+                var start = GameLaunch.Prepare(profile with
+                {
+                    Executable = Path.Combine(folder, "configure.exe"),
+                    WorkingDirectory = folder,
+                    Arguments = ""
+                });
+                using var process = System.Diagnostics.Process.Start(start);
+                if (process is null) throw new IOException("Windows could not start Lager configuration.");
+                LaunchNotice.Text = "";
+            }
+            catch (Exception ex) { LaunchNotice.Text = "Lager configuration could not be opened. " + ex.Message; }
+            return;
+        }
+        await ConfigureVersion(profile);
     }
 
     private async Task ConfigureVersion(GameLaunchProfile? existing)
@@ -230,7 +278,7 @@ public sealed partial class MainWindow
         UpdateLaunchControls();
         try
         {
-            await Task.Run(() => SixEdit.Infrastructure.ManagedLauncherMods.Synchronize(ModLibraryHome, profile));
+
             var start = GameLaunch.Prepare(profile);
             SixEdit.Infrastructure.LaunchedGameSession? game = null;
             try { game = new(profile, SixEdit.Infrastructure.LaunchedGameSession.Snapshot()); }
