@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         using var task = new CancellationTokenSource();
         discovery = task;
         launchBusy = true;
-        ChangeButton.IsEnabled = LaunchNav.IsEnabled = false;
+        ChangeButton.IsEnabled = LaunchersNav.IsEnabled = false;
         UpdateModsControls(); UpdateLaunchControls();
         try { await action(task.Token); }
         catch (OperationCanceledException) { ModsNotice.Text = "Mod operation cancelled."; }
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         finally
         {
             discovery = null; launchBusy = false;
-            ChangeButton.IsEnabled = LaunchNav.IsEnabled = true;
+            ChangeButton.IsEnabled = LaunchersNav.IsEnabled = true;
             UpdateModsControls(); UpdateLaunchControls(); UpdateXboxButton();
         }
     }
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
             ViceMenuOption.Visibility = Visibility.Collapsed;
             ModRows.Children.Clear(); ModsEmpty.Visibility = Visibility.Visible;
             ModsFolderLabel.Text = ""; ViceHookStatus.Text = "Not checked";
-            if (ModsLauncher is not { } profile) { ModsNotice.Text = "Add a launcher on the Play screen first."; return; }
+            if (ModsLauncher is not { } profile) { ModsNotice.Text = "Add a launcher on the Launchers screen first."; return; }
             await ReadViseStatus(profile, token);
             ModsNotice.Text = "Reading mods…";
             modsFolder = await Task.Run(() => ModManager.FindFolder(profile), token);

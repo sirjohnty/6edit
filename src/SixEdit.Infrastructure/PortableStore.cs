@@ -121,6 +121,7 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     private void Validate(Preferences value)
     {
         GameLaunch.Validate(value.GameVersions);
+        if (value.LastLauncherId == Guid.Empty) throw new InvalidDataException("Invalid last launcher identity.");
         if (value.DiscordApplicationId is null || value.DiscordApplicationId.Length > 0 && !DiscordPresence.ValidApplicationId(value.DiscordApplicationId))
             throw new InvalidDataException("DiscordApplicationId must be a numeric Discord application ID.");
         if (value.SchemaVersion != 1 || value.StoreId != id || value.Theme is not ("system" or "light" or "dark") ||

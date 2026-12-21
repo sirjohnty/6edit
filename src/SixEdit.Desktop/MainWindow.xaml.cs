@@ -48,12 +48,12 @@ public sealed partial class MainWindow : Window
         SizeLogo(Shell.IsPaneOpen);
         Shell.PaneOpening += (_, _) => SizeLogo(true);
         Shell.PaneClosing += (_, _) => SizeLogo(false);
-        string home = store is SixEdit.Infrastructure.PortableStore portable ? portable.HomeFolder : AppContext.BaseDirectory;
-        LagerNav.Visibility = Directory.Exists(Path.Combine(home, "lager")) ? Visibility.Visible : Visibility.Collapsed;
+
+
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
         Shell.KeyboardAccelerators.Add(cancel);
-        Shell.SelectedItem = LaunchNav;
+        Shell.SelectedItem = PlayNav;
         DiscordPresenceToggle.IsOn = store.Settings.DiscordRichPresence;
         RestoreBounds();
         Notice.Text = initialNotice ?? "";
@@ -115,9 +115,10 @@ public sealed partial class MainWindow : Window
     {
         if (SavesPage is null || args.SelectedItem is not NavigationViewItem item) return;
         bool saves = Equals(item.Tag, "saves");
-        bool launch = Equals(item.Tag, "launch");
+        bool play = Equals(item.Tag, "play");
+        bool launch = Equals(item.Tag, "launchers");
         bool mods = Equals(item.Tag, "mods");
-        SavesHeading.Text = saves ? "Saves" : launch ? "Play" : mods ? "Mods" : Equals(item.Tag, "about") ? "About" : "Settings";
+        PlayPage.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
         SavesPage.Visibility = saves ? Visibility.Visible : Visibility.Collapsed;
         LaunchPage.Visibility = launch ? Visibility.Visible : Visibility.Collapsed;
         ModsPage.Visibility = mods ? Visibility.Visible : Visibility.Collapsed;

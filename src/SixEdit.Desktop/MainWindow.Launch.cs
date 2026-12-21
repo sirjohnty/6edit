@@ -96,6 +96,13 @@ public sealed partial class MainWindow
     {
         AddLauncherButton.IsEnabled = !launchBusy && discovery is null && store.Settings.GameVersions.Length < 32;
         foreach (var button in launcherButtons) button.IsEnabled = !launchBusy && discovery is null;
+        var last = store.Settings.GameVersions.FirstOrDefault(profile => profile.Id == store.Settings.LastLauncherId);
+        LastLauncherName.Text = last?.Name ?? "Run a launcher from Launchers to get started";
+        QuickPlayButton.Tag = last;
+        QuickPlayButton.IsEnabled = last is not null && !launchBusy && discovery is null;
+        string label = last is null ? "Play last launcher" : "Play " + last.Name;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(QuickPlayButton, label);
+        ToolTipService.SetToolTip(QuickPlayButton, label);
     }
 
     private async Task<string?> PickLaunchFile()
@@ -265,7 +272,11 @@ public sealed partial class MainWindow
                 PrimaryButtonText = "Remove", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
             };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-            store.Save(store.Settings with { GameVersions = store.Settings.GameVersions.Where(p => p.Id != profile.Id).ToArray() });
+            store.Save(store.Settings with
+            {
+                GameVersions = store.Settings.GameVersions.Where(p => p.Id != profile.Id).ToArray(),
+                LastLauncherId = store.Settings.LastLauncherId == profile.Id ? null : store.Settings.LastLauncherId
+            });
             RefreshGameVersions(); LaunchNotice.Text = "";
         }
         catch (Exception ex) { LaunchNotice.Text = "The game version could not be removed. " + ex.Message; }
@@ -292,9 +303,11 @@ public sealed partial class MainWindow
                 _ = TrackLaunchedGame(game);
             }
             else process?.Dispose();
-            LaunchNotice.Text = "";
+            LaunchNotice.Text = PlayNotice.Text = "";
+            try { store.Save(store.Settings with { LastLauncherId = profile.Id }); }
+            catch (Exception ex) { LaunchNotice.Text = PlayNotice.Text = "Launcher opened, but the last launcher could not be remembered. " + ex.Message; }
         }
-        catch (Exception ex) { LaunchNotice.Text = "The game could not be launched. " + ex.Message; }
+        catch (Exception ex) { LaunchNotice.Text = PlayNotice.Text = "The game could not be launched. " + ex.Message; }
         finally { launchBusy = false; UpdateLaunchControls(); }
     }
 }

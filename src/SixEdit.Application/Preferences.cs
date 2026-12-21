@@ -10,6 +10,7 @@ public sealed record Preferences(int SchemaVersion, Guid StoreId, string Theme,
 {
     public const string DefaultDiscordApplicationId = "1582627952661897349";
     public GameLaunchProfile[] GameVersions { get; init; } = [];
+    public Guid? LastLauncherId { get; init; }
     public bool DiscordRichPresence { get; init; }
     public string DiscordApplicationId { get; init; } = DefaultDiscordApplicationId;
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extensions { get; init; }

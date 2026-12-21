@@ -13,7 +13,7 @@ public sealed partial class MainWindow
         if (discovery is not null) return;
         using var task = new CancellationTokenSource();
         discovery = task;
-        ChangeButton.IsEnabled = ModsNav.IsEnabled = LaunchNav.IsEnabled = ReviewButton.IsEnabled = false;
+        ChangeButton.IsEnabled = ModsNav.IsEnabled = LaunchersNav.IsEnabled = ReviewButton.IsEnabled = false;
         SendXboxButton.IsEnabled = false;
         int selection = Slots.SelectedIndex;
         try
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
         finally
         {
             discovery = null;
-            ChangeButton.IsEnabled = ModsNav.IsEnabled = LaunchNav.IsEnabled = ReviewButton.IsEnabled = true;
+            ChangeButton.IsEnabled = ModsNav.IsEnabled = LaunchersNav.IsEnabled = ReviewButton.IsEnabled = true;
             UpdateReview();
             UpdateXboxButton();
             Slots.Focus(FocusState.Programmatic);

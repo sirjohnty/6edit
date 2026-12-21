@@ -7,6 +7,32 @@ namespace SixEdit.Tests;
 [TestClass]
 public class IniPreferencesTests
 {
+    [TestMethod]
+    public void LastLauncherPersistsAcrossRestartUnrelatedChangesAndRename()
+    {
+        var first = new GameLaunchProfile(Guid.NewGuid(), "First", Path.Combine(App, "first.exe"), App);
+        var second = new GameLaunchProfile(Guid.NewGuid(), "Second", Path.Combine(App, "second.exe"), App);
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.IsNull(store.Settings.LastLauncherId);
+            store.Save(store.Settings with { GameVersions = [first, second], LastLauncherId = second.Id });
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Save(store.Settings with { LastLauncherId = Guid.Empty }));
+        }
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.AreEqual(second.Id, store.Settings.LastLauncherId);
+            store.Save(store.Settings with { Theme = "dark", GameVersions = [first, second with { Name = "Renamed" }] });
+        }
+        using (var store = PortableStore.Open(App))
+        {
+            Assert.AreEqual("Renamed", store.Settings.GameVersions.Single(profile => profile.Id == store.Settings.LastLauncherId).Name);
+            store.Save(store.Settings with { GameVersions = [first], LastLauncherId = null });
+        }
+        using var reopened = PortableStore.Open(App);
+        Assert.IsNull(reopened.Settings.LastLauncherId);
+        Assert.AreEqual(first.Id, reopened.Settings.GameVersions.Single().Id);
+    }
+
     private DirectoryInfo temporary = null!;
     private string App => Path.Combine(temporary.FullName, "6edit");
     private string Ini => Path.Combine(App, "6edit.ini");

@@ -87,12 +87,8 @@
             </Style>
         </NavigationView.MenuItemContainerStyle>
         <NavigationView.MenuItems>
-            <NavigationViewItem x:Name="LaunchNav" Content="Play" Icon="Play" Tag="launch"/>
-            <NavigationViewItem x:Name="LagerNav" Content="Lager" Tag="lager" Visibility="Collapsed" IsEnabled="False">
-                <NavigationViewItem.Icon>
-                    <PathIcon Data="F0 M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 Z M12,6 A6,6 0 1 1 12,18 A6,6 0 1 1 12,6 Z M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z M12,10.5 A1.5,1.5 0 1 1 12,13.5 A1.5,1.5 0 1 1 12,10.5 Z"/>
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
+            <NavigationViewItem x:Name="PlayNav" Content="Welcome" Icon="Play" Tag="play"/>
+            <NavigationViewItem x:Name="LaunchersNav" Content="Launchers" Icon="Library" Tag="launchers"/>
             <NavigationViewItem x:Name="SavesNav" Content="Saves" Icon="Save" Tag="saves"/>
             <NavigationViewItem x:Name="ModsNav" Content="Mods" Icon="AllApps" Tag="mods"/>
         </NavigationView.MenuItems>
@@ -116,8 +112,14 @@
         <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,20,24,24" Spacing="16">
-                <TextBlock x:Name="SavesHeading" Text="Saves" Style="{ThemeResource TitleTextBlockStyle}"
-                    AutomationProperties.HeadingLevel="Level1"/>
+                <StackPanel x:Name="PlayPage" Spacing="16" Visibility="Collapsed">
+                    <TextBlock x:Name="LastLauncherName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <Button x:Name="QuickPlayButton" Width="64" Height="64" Padding="0" HorizontalAlignment="Left"
+                        IsEnabled="False" Click="LaunchConfiguredGame" AutomationProperties.Name="Play last launcher" ToolTipService.ToolTip="Play last launcher">
+                        <SymbolIcon Symbol="Play"/>
+                    </Button>
+                    <TextBlock x:Name="PlayNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
                 <StackPanel x:Name="LaunchPage" Spacing="16" Visibility="Collapsed" HorizontalAlignment="Stretch">
                     <StackPanel.Resources>
                         <Style x:Key="LauncherIconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
@@ -134,11 +136,9 @@
                         </Style>
                     </StackPanel.Resources>
                     <StackPanel x:Name="LauncherPanels" Spacing="16" Visibility="Collapsed"/>
-                    <Button x:Name="AddLauncherButton" Click="AddLauncher" Width="32" Height="32" Padding="0" Margin="1,0,0,0"
+                    <Button x:Name="AddLauncherButton" Click="AddLauncher" Content="Add Launcher" Height="32" Margin="1,0,0,0"
                         HorizontalAlignment="Left" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                        AutomationProperties.Name="Add launcher" ToolTipService.ToolTip="Add launcher">
-                        <FontIcon Glyph="&#xE710;" FontSize="16"/>
-                    </Button>
+                        AutomationProperties.Name="Add Launcher"/>
                     <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="SavesPage" Spacing="16">

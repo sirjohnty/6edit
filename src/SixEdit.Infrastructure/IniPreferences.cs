@@ -77,6 +77,9 @@ public sealed partial class PortableStore
             DiscordApplicationId = Value(app, "DiscordApplicationId") ?? Preferences.DefaultDiscordApplicationId,
             LastPcPickerFolder = Value(app, "LastPcPickerFolder"),
             LastExportFolder = Value(app, "LastExportFolder"),
+            LastLauncherId = Value(app, "LastLauncherId") is { } lastLauncher
+                ? Guid.TryParse(lastLauncher, out var launcherId) && launcherId != Guid.Empty
+                    ? launcherId : throw new InvalidDataException("Invalid last launcher identity.") : null,
             WindowBounds = bounds,
             GameVersions = sections.TryGetValue("Launch", out var launch) && launch.TryGetValue("Versions", out string? versions)
                 ? JsonSerializer.Deserialize<GameLaunchProfile[]>(versions) ?? throw new InvalidDataException("Invalid launch versions.") : []
@@ -100,6 +103,7 @@ public sealed partial class PortableStore
         app["DiscordApplicationId"] = Encode(value.DiscordApplicationId);
         app["LastPcPickerFolder"] = Encode(value.LastPcPickerFolder);
         app["LastExportFolder"] = Encode(value.LastExportFolder);
+        app["LastLauncherId"] = value.LastLauncherId?.ToString("D") ?? "";
         if (!sections.TryGetValue("Launch", out var launch)) sections["Launch"] = launch = new(StringComparer.OrdinalIgnoreCase);
         launch["Versions"] = JsonSerializer.Serialize(value.GameVersions);
         if (!sections.TryGetValue("Window", out var window)) sections["Window"] = window = new(StringComparer.OrdinalIgnoreCase);
