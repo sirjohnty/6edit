@@ -1,4 +1,4 @@
-# 6edit - A GTA VI launcher, mod manager and save editor.
+# 6edit (HEAVY WIP)
 
 This readme is human written.
 
