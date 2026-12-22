@@ -303,7 +303,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
     public async Task<ViceHookRelease> LatestAsync(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/0x000NULL/vicehook/releases/latest");
-        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
+        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         byte[] json = await BoundedRead(response, 2 * 1024 * 1024, token);
@@ -338,7 +338,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         if (release.Download.AbsoluteUri != $"https://github.com/0x000NULL/vicehook/releases/download/{release.Tag}/{release.Name}")
             throw new InvalidDataException("Invalid ViceHook download address.");
         using var request = new HttpRequestMessage(HttpMethod.Get, release.Download);
-        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
+        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         byte[] bytes = await BoundedRead(response, 32 * 1024 * 1024, token);

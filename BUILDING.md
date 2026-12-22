@@ -1,15 +1,15 @@
-# Building 6edit 0.6.0
+# Building 6edit 0.7.0
 
 Build on Windows x64 with the .NET SDK version pinned in [global.json](global.json) (10.0.405). Install that SDK on PATH. The first restore requires access to nuget.org. The desktop target is `net10.0-windows10.0.26100.0` / `win-x64`, using WinUI 3.
 
 ## Build a release folder
 
-Double-click `BUILD_6EDIT.bat` in the source folder. The default output is `artifacts/release/6edit-0.6.0`. The batch builds Release, checks the published files, and preserves existing settings and save protection records when updating a release folder. Close that copy of 6edit before updating it.
+Double-click `C:\Users\mjohn\Desktop\GTA6\6edit-1.0\buildit-6edit.bat` for the local testing build, or `BUILD_6EDIT.bat` in the source folder. This checkout's `.release-root` directs output to `C:\Users\mjohn\Desktop\GTA6\6edit-1.0`; without that override, the default is `artifacts/release/6edit-0.7.0`. The batch builds Release, checks the published files, and preserves existing settings and save protection records when updating a release folder. Close that copy of 6edit before updating it.
 
 To choose an output folder:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\build-to-folder.ps1 -Destination "C:\Builds\6edit-0.6.0"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\build-to-folder.ps1 -Destination "C:\Builds\6edit-0.7.0"
 ```
 
 The output contains `6edit.exe`, `6edit.ini` and `data`. Distribute the complete folder. This is a framework-dependent release: it does not bundle the shared runtimes. Users need the x64 .NET 10 Runtime, Windows App Runtime 2.7.2 (or a compatible servicing update), and Visual C++ v14 Redistributable. Download links are included in [Runtime-requirements.txt](src/SixEdit.Desktop/Runtime-requirements.txt) and the release folder. The SDK is only needed for building.

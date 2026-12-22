@@ -11,7 +11,7 @@ Download from the project's [GitHub releases](https://github.com/sirjohnty/6edit
 Before extracting a release ZIP, calculate its SHA-256 in PowerShell:
 
 ```powershell
-Get-FileHash -LiteralPath ".\6edit-0.6.0-win-x64.zip" -Algorithm SHA256
+Get-FileHash -LiteralPath ".\6edit-0.7.0-win-x64.zip" -Algorithm SHA256
 ```
 
 Compare the result with the SHA-256 published by the maintainer for that exact asset. A matching hash establishes matching bytes, not that those bytes are harmless. A checksum supplied only inside the same download is not independent proof of authenticity. See [Microsoft's Get-FileHash documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash).
@@ -23,7 +23,7 @@ Extract the whole archive. Check that it contains the executable, default INI an
 Scan the complete extracted folder with your installed antivirus. With Microsoft Defender available and enabled, its PowerShell command is:
 
 ```powershell
-Start-MpScan -ScanType CustomScan -ScanPath "C:\Checks\6edit-0.6.0"
+Start-MpScan -ScanType CustomScan -ScanPath "C:\Checks\6edit-0.7.0"
 ```
 
 Replace the example path with your extracted folder. Review the result in Windows Security. A scan with no detections is useful evidence, not a full source or behaviour audit. Investigate detections before proceeding rather than disabling protection. See [Microsoft's Start-MpScan documentation](https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan).

@@ -111,7 +111,7 @@ public sealed class ViseManager(HttpClient? client = null)
     public async Task<ViseRelease> LatestAsync(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/letilav0/VISE/releases/latest");
-        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
+        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await ModManager.BoundedRead(response, 2 * 1024 * 1024, token));
@@ -141,7 +141,7 @@ public sealed class ViseManager(HttpClient? client = null)
     {
         if (release.Download.AbsoluteUri != $"https://github.com/letilav0/VISE/releases/download/{release.Tag}/{release.Name}") throw new InvalidDataException("Invalid VISE download address.");
         using var request = new HttpRequestMessage(HttpMethod.Get, release.Download);
-        request.Headers.UserAgent.ParseAdd("6edit/0.6.0");
+        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
         byte[] bytes = await ModManager.BoundedRead(response, 64 * 1024 * 1024, token);

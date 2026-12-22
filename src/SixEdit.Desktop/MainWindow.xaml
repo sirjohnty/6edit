@@ -318,7 +318,7 @@
                     <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="AboutPage" Spacing="16" Visibility="Collapsed">
-                    <TextBlock Text="6edit by sirjohnty · 0.6.0"/>
+                    <TextBlock Text="6edit by sirjohnty · 0.7.0"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
                 </StackPanel>
             </StackPanel>
