@@ -8,12 +8,8 @@ public sealed partial class MainWindow
     private readonly CancellationTokenSource frameworkCheckLifetime = new();
     private readonly FrameworkUpdateChecker frameworkUpdates;
     private bool frameworkWindowClosed;
-    private bool hookLookupStarted, hookLookupComplete, hookLookupFailed;
     private bool viseLookupStarted, viseLookupComplete, viseLookupFailed;
-    private bool viceHookChecked, viceHookInstalled, viceMenuInstalled;
-    private string? viceHookVersion;
-    private string viceHookBaseStatus = "Not checked";
-    private bool viseChecked, viseInstalled, viseMenuInstalled;
+    private bool viseChecked, viseInstalled, viseMenuInstalled, keroseneInstalled;
     private string? viseVersion;
     private string viseBaseStatus = "Not checked";
 
@@ -22,8 +18,7 @@ public sealed partial class MainWindow
         try
         {
             var profiles = store.Settings.GameVersions.ToArray();
-            var installed = await Task.Run(() => FrameworkUpdateChecker.FindInstalled(profiles, frameworkCheckLifetime.Token), frameworkCheckLifetime.Token);
-            await CheckFrameworkMetadata(installed.ViceHook, installed.Vise);
+            if (await Task.Run(() => FrameworkUpdateChecker.AnyViseInstalled(profiles, frameworkCheckLifetime.Token), frameworkCheckLifetime.Token)) await CheckViseMetadata();
         }
         catch (OperationCanceledException) when (frameworkCheckLifetime.IsCancellationRequested) { }
         catch (Exception) { /* A bad launcher must not prevent the window opening. */ }
@@ -31,66 +26,40 @@ public sealed partial class MainWindow
     private void RequestFrameworkChecks()
     {
         if (frameworkWindowClosed) return;
-        _ = CheckFrameworkMetadata(viceHookInstalled, viseInstalled);
+        if (viseInstalled) _ = CheckViseMetadata();
     }
-    private async Task CheckFrameworkMetadata(bool hook, bool vise)
+    private async Task CheckViseMetadata()
     {
-        if (frameworkWindowClosed || !hook && !vise) return;
-        hookLookupStarted |= hook; viseLookupStarted |= vise;
+        if (frameworkWindowClosed) return;
+        viseLookupStarted = true;
         RenderFrameworkUpdates();
         try
         {
-            var result = await frameworkUpdates.CheckAsync(hook, vise);
+            var result = await frameworkUpdates.CheckViseAsync();
             if (frameworkWindowClosed) return;
-            if (hook)
+            viseLookupComplete = true; viseLookupFailed = result.Failed && latestVise is null;
+            if (result.Release is { } release && (latestVise is null || !FrameworkUpdateChecker.IsNewer(release.Tag, latestVise.Tag)))
             {
-                hookLookupComplete = true; hookLookupFailed = result.ViceHookFailed && latestViceHook is null;
-                if (result.ViceHook is { } release && (latestViceHook is null || !FrameworkUpdateChecker.IsNewer(release.Tag, latestViceHook.Tag)))
-                {
-                    if (latestViceHook?.Sha256 != release.Sha256) latestViceHookZip = null;
-                    latestViceHook = release;
-                }
-            }
-            if (vise)
-            {
-                viseLookupComplete = true; viseLookupFailed = result.ViseFailed && latestVise is null;
-                if (result.Vise is { } release && (latestVise is null || !FrameworkUpdateChecker.IsNewer(release.Tag, latestVise.Tag)))
-                {
-                    if (latestVise?.Sha256 != release.Sha256) latestViseZip = null;
-                    latestVise = release;
-                }
+                if (latestVise?.Sha256 != release.Sha256) latestViseZip = null;
+                latestVise = release;
             }
             RenderFrameworkUpdates();
         }
         catch (OperationCanceledException) when (frameworkCheckLifetime.IsCancellationRequested) { }
-        catch (Exception)
-        {
-            if (frameworkWindowClosed) return;
-            if (hook) { hookLookupComplete = true; hookLookupFailed = latestViceHook is null; }
-            if (vise) { viseLookupComplete = true; viseLookupFailed = latestVise is null; }
-            RenderFrameworkUpdates();
-        }
     }
     private void RenderFrameworkUpdates()
     {
-        if (frameworkWindowClosed || InstallViceHookButton is null || InstallViseButton is null) return;
-        bool hookUpdate = viceHookInstalled && FrameworkUpdateChecker.IsNewer(viceHookVersion, latestViceHook?.Tag);
-        bool viseUpdate = viseInstalled && FrameworkUpdateChecker.IsNewer(viseVersion, latestVise?.Tag);
-        InstallViceHookButton.Visibility = modsFolder is not null && viceHookChecked && (!viceHookInstalled || hookUpdate) ? Visibility.Visible : Visibility.Collapsed;
-        InstallViseButton.Visibility = viseFolder is not null && viseChecked && (!viseInstalled || viseUpdate) ? Visibility.Visible : Visibility.Collapsed;
-        InstallViceHookButton.Content = viceHookInstalled ? "Update ViceHook" : "Install ViceHook";
-        InstallViseButton.Content = viseInstalled ? "Update VISE" : "Install VISE";
-        string Suffix(bool installed, bool update, bool started, bool complete, bool failed, string? version)
-        {
-            if (!installed) return "";
-            if (update) return " · Update available";
-            if (started && !complete) return " · Checking for updates…";
-            if (failed) return " · Update check unavailable";
-            return version is null ? " · Version unknown" : "";
-        }
-        if (viceHookChecked) ViceHookStatus.Text = viceHookBaseStatus + Suffix(viceHookInstalled, hookUpdate, hookLookupStarted, hookLookupComplete, hookLookupFailed, viceHookVersion);
-        if (viseChecked) ViseStatus.Text = viseBaseStatus + Suffix(viseInstalled, viseUpdate, viseLookupStarted, viseLookupComplete, viseLookupFailed, viseVersion);
-        ViceMenuOption.Visibility = modsFolder is not null && viceHookChecked && !viceMenuInstalled && (!viceHookInstalled || hookUpdate) ? Visibility.Visible : Visibility.Collapsed;
-        ViseMenuOption.Visibility = viseFolder is not null && viseChecked && !viseMenuInstalled && (!viseInstalled || viseUpdate) ? Visibility.Visible : Visibility.Collapsed;
+        if (frameworkWindowClosed || InstallViseButton is null) return;
+        bool update = viseInstalled && FrameworkUpdateChecker.IsNewer(viseVersion, latestVise?.Tag);
+        // Reinstalling repairs missing files and can add a trainer left out earlier.
+        bool installable = viseFolder is not null && viseChecked;
+        InstallViseButton.Visibility = installable ? Visibility.Visible : Visibility.Collapsed;
+        InstallViseButton.Content = !viseInstalled ? "Install VISE" : update ? "Update VISE" : "Reinstall VISE";
+        string suffix = !viseInstalled ? "" : update ? " · Update available" : viseLookupStarted && !viseLookupComplete ? " · Checking for updates…" :
+            viseLookupFailed ? " · Update check unavailable" : viseVersion is null ? " · Version unknown" : "";
+        if (viseChecked) ViseStatus.Text = viseBaseStatus + suffix;
+        ViseMenuOption.Visibility = viseMenuInstalled ? Visibility.Collapsed : Visibility.Visible;
+        KeroseneOption.Visibility = keroseneInstalled ? Visibility.Collapsed : Visibility.Visible;
+        ViseTrainerOptions.Visibility = installable && !(viseMenuInstalled && keroseneInstalled) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
         this.store = store;
         this.operations = operations;
         this.modManager = modManager;
-        frameworkUpdates = new(modManager.LatestAsync, viseManager.LatestAsync, frameworkCheckLifetime.Token);
+        frameworkUpdates = new(viseManager.LatestAsync, frameworkCheckLifetime.Token);
         InitializeComponent();
         ApplyMinimumWindowSize();
         Shell.Loaded += (_, _) => StabilizeNavigationContent();
@@ -48,7 +48,7 @@ public sealed partial class MainWindow : Window
         SizeLogo(Shell.IsPaneOpen);
         Shell.PaneOpening += (_, _) => SizeLogo(true);
         Shell.PaneClosing += (_, _) => SizeLogo(false);
-
+        AboutVersion.Text = "6edit by sirjohnty · " + SixEdit.Infrastructure.AppVersion.Current;
 
         var cancel = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
         cancel.Invoked += (_, e) => { if (discovery is not null) { discovery.Cancel(); e.Handled = true; } };
@@ -57,7 +57,6 @@ public sealed partial class MainWindow : Window
         DiscordPresenceToggle.IsOn = store.Settings.DiscordRichPresence;
         RestoreBounds();
         Notice.Text = initialNotice ?? "";
-        RegisterBundledLager();
         RefreshGameVersions();
         UpdateReview();
         ready = true;

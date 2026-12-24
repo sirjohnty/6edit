@@ -20,6 +20,7 @@ public sealed record ModCompatibilityReport(IReadOnlyList<CompatibilityCheck> Ch
 public static class ModCompatibility
 {
     internal static bool HasExport(byte[] bytes, string name) => Inspect(bytes).Exports.Contains(name);
+    internal static bool HasImport(byte[] bytes, string library) => Inspect(bytes).Imports.Any(i => i.Library.Equals(library, StringComparison.OrdinalIgnoreCase));
     private sealed record Import(string Library, IReadOnlyList<string> Functions);
     private sealed record NativeInfo(IReadOnlyList<Import> Imports, IReadOnlySet<string> Exports, bool Managed);
 

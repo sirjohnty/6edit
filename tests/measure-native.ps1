@@ -50,6 +50,7 @@ try {
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
             try {
+                Select-Page 'SavesNav'
                 $null = Wait-Element 'Select source'
                 $startupMs = $watch.ElapsedMilliseconds
                 Invoke-Control (Wait-Element 'Select source')

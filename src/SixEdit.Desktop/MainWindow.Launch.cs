@@ -10,7 +10,6 @@ public sealed partial class MainWindow
     private bool launchBusy;
     private readonly List<Button> launcherButtons = [];
     private Guid? selectedLauncherId;
-    private Guid? bundledLagerId;
     private GameLaunchProfile? SelectedGameVersion => store.Settings.GameVersions.FirstOrDefault(p => p.Id == selectedLauncherId);
 
     private GameLaunchProfile? LauncherFrom(object sender)
@@ -23,26 +22,6 @@ public sealed partial class MainWindow
         return SelectedGameVersion;
     }
 
-    private void RegisterBundledLager()
-    {
-        try
-        {
-            var profile = SixEdit.Infrastructure.BundledLager.Find(ApplicationHome, store.Settings.GameVersions);
-            if (profile is null) return;
-            if (!store.Settings.GameVersions.Any(existing => existing.Id == profile.Id))
-            {
-                if (store.Settings.GameVersions.Length >= 32)
-                {
-                    LaunchNotice.Text = "Remove a launcher to add the bundled Lager installation (32 launcher limit).";
-                    return;
-                }
-                store.Save(store.Settings with { GameVersions = store.Settings.GameVersions.Prepend(profile).ToArray() });
-            }
-            bundledLagerId = profile.Id;
-        }
-        catch (Exception ex) { LaunchNotice.Text = "Lager could not be added automatically. " + ex.Message; }
-    }
-
     private void RefreshGameVersions(Guid? selected = null)
     {
         selected ??= SelectedGameVersion?.Id;
@@ -50,7 +29,7 @@ public sealed partial class MainWindow
             ?? store.Settings.GameVersions.FirstOrDefault()?.Id;
         LauncherPanels.Children.Clear();
         launcherButtons.Clear();
-        foreach (var profile in store.Settings.GameVersions.OrderByDescending(profile => profile.Id == bundledLagerId))
+        foreach (var profile in store.Settings.GameVersions)
         {
             var content = new Grid { ColumnSpacing = 16 };
             content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -97,7 +76,7 @@ public sealed partial class MainWindow
         AddLauncherButton.IsEnabled = !launchBusy && discovery is null && store.Settings.GameVersions.Length < 32;
         foreach (var button in launcherButtons) button.IsEnabled = !launchBusy && discovery is null;
         var last = store.Settings.GameVersions.FirstOrDefault(profile => profile.Id == store.Settings.LastLauncherId);
-        LastLauncherName.Text = last?.Name ?? "Run a launcher from Launchers to get started";
+        LastLauncherName.Text = last?.Name ?? "Welcome to 6edit! Play a launcher at least once to show the welcome screen";
         QuickPlayButton.Tag = last;
         QuickPlayButton.IsEnabled = last is not null && !launchBusy && discovery is null;
         string label = last is null ? "Play last launcher" : "Play " + last.Name;
@@ -162,24 +141,6 @@ public sealed partial class MainWindow
     private async void ConfigureGameVersion(object sender, RoutedEventArgs args)
     {
         if (launchBusy || discovery is not null || LauncherFrom(sender) is not { } profile) return;
-        if (profile.Id == bundledLagerId)
-        {
-            try
-            {
-                string folder = Path.Combine(ApplicationHome, "lager");
-                var start = GameLaunch.Prepare(profile with
-                {
-                    Executable = Path.Combine(folder, "configure.exe"),
-                    WorkingDirectory = folder,
-                    Arguments = ""
-                });
-                using var process = System.Diagnostics.Process.Start(start);
-                if (process is null) throw new IOException("Windows could not start Lager configuration.");
-                LaunchNotice.Text = "";
-            }
-            catch (Exception ex) { LaunchNotice.Text = "Lager configuration could not be opened. " + ex.Message; }
-            return;
-        }
         await ConfigureVersion(profile);
     }
 

@@ -247,42 +247,20 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button x:Name="InstallViseButton" Content="Install VISE" Click="InstallVise" IsEnabled="False" Visibility="Collapsed"/>
                                 <Button x:Name="ViseSettingsButton" Content="Settings" Click="OpenViseSettings" IsEnabled="False"/>
+                                <Button x:Name="CheckViseButton" Content="Check VISE" Click="CheckVise" IsEnabled="False"/>
+                                <Button x:Name="ToggleViseButton" Content="Turn off" Click="ToggleVise" IsEnabled="False" Visibility="Collapsed"/>
                                 <Button x:Name="UninstallViseButton" Content="Uninstall" Click="UninstallVise" IsEnabled="False"/>
                             </StackPanel>
                             <TextBlock x:Name="ViseFolderLabel" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            <StackPanel x:Name="ViseMenuOption" Spacing="16" Visibility="Collapsed">
+                            <StackPanel x:Name="ViseTrainerOptions" Spacing="16" Visibility="Collapsed">
                                 <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
-                                <StackPanel Spacing="4">
+                                <StackPanel x:Name="ViseMenuOption" Spacing="4">
                                     <CheckBox x:Name="IncludeViseMenu" Content="Include VISE Menu" IsChecked="True" IsEnabled="False"/>
                                     <TextBlock Text="Optional built-in trainer for VISE." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-                    </Expander>
-                    <Expander x:Name="ViceHookPanel" Visibility="Collapsed" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                        <Expander.Header>
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="ViceHook" FontSize="20" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="ViceHookStatus" Grid.Column="1" Text="Select a launcher" VerticalAlignment="Center"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            </Grid>
-                        </Expander.Header>
-                        <StackPanel Spacing="16">
-                            <TextBlock Text="Script hook and ASI plugin loader" TextWrapping="Wrap"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="InstallViceHookButton" Content="Install ViceHook" Click="InstallViceHook" IsEnabled="False" Visibility="Collapsed"/>
-                                <Button x:Name="ModSettingsButton" Content="Settings" Click="OpenModSettings" IsEnabled="False"/>
-                                <Button x:Name="UninstallViceHookButton" Content="Uninstall" Click="UninstallViceHook" IsEnabled="False"/>
-                            </StackPanel>
-                            <StackPanel x:Name="ViceMenuOption" Spacing="16" Visibility="Collapsed">
-                                <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
-                                <StackPanel Spacing="4">
-                                    <CheckBox x:Name="IncludeViceMenu" Content="Include ViceMenu" IsChecked="True" IsEnabled="False"/>
-                                    <TextBlock Text="Optional trainer with support for Lua scripts." TextWrapping="Wrap"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <StackPanel x:Name="KeroseneOption" Spacing="4">
+                                    <CheckBox x:Name="IncludeKerosene" Content="Include Kerosene" IsEnabled="False"/>
+                                    <TextBlock Text="Optional third-party trainer by ACDevkit, bundled with VISE. Opens with F4." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -297,8 +275,9 @@
                                 <Button x:Name="OpenModsFolderButton" Content="Open mods folder" Click="OpenModsFolder" IsEnabled="False"/>
                                 <Button x:Name="RefreshModsButton" Content="Refresh" Click="RefreshMods" IsEnabled="False"/>
                             </StackPanel>
+                            <CheckBox x:Name="ShowBuiltInMods" Content="Show default and example mods" Click="RefreshModList" IsEnabled="False"/>
                             <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/><ColumnDefinition Width="70"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
                                 <TextBlock Text="Mod" FontWeight="SemiBold"/>
                                 <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold"/>
                                 <TextBlock Grid.Column="2" Text="Enabled" FontWeight="SemiBold"/>
@@ -318,7 +297,7 @@
                     <TextBlock x:Name="SettingsNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
                 <StackPanel x:Name="AboutPage" Spacing="16" Visibility="Collapsed">
-                    <TextBlock Text="6edit by sirjohnty · 0.7.0"/>
+                    <TextBlock x:Name="AboutVersion"/>
                     <HyperlinkButton Content="Project source" NavigateUri="https://github.com/sirjohnty/6edit" Padding="0"/>
                 </StackPanel>
             </StackPanel>

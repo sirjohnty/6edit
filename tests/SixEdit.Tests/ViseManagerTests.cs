@@ -129,6 +129,171 @@ public class ViseManagerTests
     }
 
     [TestMethod]
+    public void ReinstallingTheSameReleaseRestoresMissingFilesAndCanAddTheTrainer()
+    {
+        var zip = Zip(Files()); var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), false), default);
+        File.Delete(Path.Combine(Runtime, "vise_core.dll")); File.Delete(Path.Combine(Runtime, "xinput1_4.dll"));
+        File.WriteAllText(Path.Combine(Runtime, "vise.ini"), "personal config");
+        File.WriteAllText(Path.Combine(Runtime, "scripts", "example.luau"), "personal script");
+        Assert.IsFalse(ViseManager.Inspect(Runtime).Enabled);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, manager.ShippedViseFiles(Runtime)), default);
+        var repaired = ViseManager.Inspect(Runtime);
+        Assert.IsTrue(repaired.Enabled); Assert.IsTrue(repaired.MenuPresent);
+        Assert.AreEqual("personal config", File.ReadAllText(Path.Combine(Runtime, "vise.ini")));
+        Assert.AreEqual("personal script", File.ReadAllText(Path.Combine(Runtime, "scripts", "example.luau")));
+    }
+
+    [TestMethod]
+    public void UpdatesReplaceShippedScriptsAndTranslationsButKeepEditedOnes()
+    {
+        var old = Files();
+        old["scripts/lib/ui.luau"] = "old library"u8.ToArray(); old["plugins/locales/de.json"] = "{\"old\":1}"u8.ToArray(); old["plugins/locales/fr.json"] = "{\"old\":1}"u8.ToArray();
+        AddChecksums(old); var zip = Zip(old); var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true), default);
+        File.WriteAllText(Path.Combine(Runtime, "scripts", "example.luau"), "edited script");
+        File.WriteAllText(Path.Combine(Runtime, "plugins", "locales", "fr.json"), "{\"mine\":1}");
+        var next = new Dictionary<string, byte[]>(old)
+        {
+            ["scripts/lib/ui.luau"] = "new library"u8.ToArray(), ["scripts/example.luau"] = "new example"u8.ToArray(),
+            ["plugins/locales/de.json"] = "{\"new\":1}"u8.ToArray(), ["plugins/locales/fr.json"] = "{\"new\":1}"u8.ToArray()
+        };
+        AddChecksums(next); zip = Zip(next);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, manager.ShippedViseFiles(Runtime)), default);
+        Assert.AreEqual("new library", File.ReadAllText(Path.Combine(Runtime, "scripts", "lib", "ui.luau")));
+        Assert.AreEqual("{\"new\":1}", File.ReadAllText(Path.Combine(Runtime, "plugins", "locales", "de.json")));
+        Assert.AreEqual("edited script", File.ReadAllText(Path.Combine(Runtime, "scripts", "example.luau")));
+        Assert.AreEqual("{\"mine\":1}", File.ReadAllText(Path.Combine(Runtime, "plugins", "locales", "fr.json")));
+    }
+
+    [TestMethod]
+    [DataRow(".vise-install-manifest.json", "{\"file_hashes\":{\"scripts/example.luau\":\"HASH\"}}")]
+    [DataRow(".vise-manage-manifest.json", "{\"files\":[{\"path\":\"scripts/example.luau\",\"sha256\":\"HASH\"}]}")]
+    public void VisesOwnInstallRecordsIdentifyShippedScripts(string name, string record)
+    {
+        string script = Path.Combine(Directory.CreateDirectory(Path.Combine(Runtime, "scripts")).FullName, "example.luau");
+        File.WriteAllText(script, "shipped earlier");
+        File.WriteAllText(Path.Combine(Runtime, name), record.Replace("HASH", ModManager.Hash("shipped earlier"u8.ToArray()).ToLowerInvariant()));
+        var zip = Zip(Files()); var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, manager.ShippedViseFiles(Runtime)), default);
+        Assert.AreEqual("print('default')", File.ReadAllText(script));
+    }
+
+    [TestMethod]
+    public void DisablingInAViseFolderUsesItsConventionAndUpdatesNeverReenableEitherForm()
+    {
+        var zip = Zip(Files()); var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true), default);
+        var menu = LauncherMods.Scan(null, Runtime).Single(m => m.Mod.Name == "vise-menu.asi");
+        LauncherMods.SetEnabled(menu, false);
+        Assert.IsTrue(File.Exists(Path.Combine(Runtime, "plugins", ".disabled", "vise-menu.asi")));
+        // Files switched off by earlier 6edit versions have a suffix instead.
+        File.Move(Path.Combine(Runtime, "plugins", "vise-luau.asi"), Path.Combine(Runtime, "plugins", "vise-luau.asi.disabled"));
+        var next = Files(); next["plugins/vise-menu.asi"] = next["plugins/vise-luau.asi"] = ModCatalogueTests.Native(timestamp: 7); AddChecksums(next); zip = Zip(next);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true), default);
+        Assert.IsFalse(File.Exists(Path.Combine(Runtime, "plugins", "vise-menu.asi")));
+        Assert.IsFalse(File.Exists(Path.Combine(Runtime, "plugins", "vise-luau.asi")));
+        CollectionAssert.AreEqual(next["plugins/vise-luau.asi"], File.ReadAllBytes(Path.Combine(Runtime, "plugins", "vise-luau.asi.disabled")));
+        LauncherMods.SetEnabled(LauncherMods.Scan(null, Runtime).Single(m => m.Mod.Name == "vise-menu.asi"), true);
+        Assert.IsTrue(File.Exists(Path.Combine(Runtime, "plugins", "vise-menu.asi")));
+    }
+
+    private static byte[] Kerosene(byte[] plugin, string text)
+    {
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var file in new Dictionary<string, byte[]>
+            {
+                ["mods/Kerosene.asi"] = plugin, ["mods/Kerosene/items.txt"] = Encoding.UTF8.GetBytes(text), ["mods/Kerosene/locations.txt"] = Encoding.UTF8.GetBytes(text),
+                ["mods/Kerosene/locales/en-US.ini"] = Encoding.UTF8.GetBytes(text), ["mods/Kerosene/updater/run.bat"] = "no"u8.ToArray(), ["mods/ViceHook.dll"] = "no"u8.ToArray()
+            })
+            { using var entry = archive.CreateEntry(file.Key).Open(); entry.Write(file.Value); }
+        return memory.ToArray();
+    }
+    private static byte[] KeroseneBundle(byte[] plugin, string text)
+    {
+        var files = Files(); files["optional/kerosene.zip"] = Kerosene(plugin, text); files["licenses/Kerosene.txt"] = "MIT"u8.ToArray();
+        AddChecksums(files); return Zip(files);
+    }
+    private string Read(string name) => File.ReadAllText(Path.Combine(Runtime, name));
+
+    [TestMethod]
+    public void KeroseneIsOptionalAndIndependentOfViseMenu()
+    {
+        var zip = KeroseneBundle(ModCatalogueTests.Native(), "one"); var manager = new ModManager(Data);
+        Assert.IsFalse(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true).Files.Keys.Any(n => n.Contains("Kerosene", StringComparison.OrdinalIgnoreCase)));
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), false, null, true), default);
+        var installed = ViseManager.Inspect(Runtime);
+        Assert.IsTrue(installed.KerosenePresent); Assert.IsFalse(installed.MenuPresent);
+        Assert.AreEqual("one", Read("plugins/Kerosene/items.txt")); Assert.AreEqual("MIT", Read("licenses/Kerosene.txt"));
+        StringAssert.Contains(Read("plugins/Kerosene/settings.ini"), "noclip_key=none"); StringAssert.Contains(Read("ViceHook.ini"), "reload_key=145");
+        Assert.IsFalse(Directory.Exists(Path.Combine(Runtime, "plugins", "Kerosene", "updater"))); Assert.IsFalse(Directory.Exists(Path.Combine(Runtime, "optional")));
+        CollectionAssert.AreEqual(Files()["ViceHook.dll"], File.ReadAllBytes(Path.Combine(Runtime, "ViceHook.dll")));
+        Assert.AreEqual(1, LauncherMods.Scan(null, Runtime).Count(m => m.Mod.Name == "Kerosene.asi"));
+        manager.Uninstall(manager.PrepareUninstall(Runtime), default);
+        CollectionAssert.AreEqual(new[] { "settings.ini" }, Directory.GetFiles(Path.Combine(Runtime, "plugins", "Kerosene"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).ToArray());
+        Assert.IsFalse(ViseManager.Inspect(Runtime).KerosenePresent);
+    }
+
+    [TestMethod]
+    public void KeroseneUpdatesInPlaceAndKeepsEditedDataAndSettings()
+    {
+        var zip = KeroseneBundle(ModCatalogueTests.Native(), "one"); var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, null, true), default);
+        File.WriteAllText(Path.Combine(Runtime, "plugins", "Kerosene", "locations.txt"), "mine"); File.WriteAllText(Path.Combine(Runtime, "plugins", "Kerosene", "settings.ini"), "menu_key=F7");
+        LauncherMods.SetEnabled(LauncherMods.Scan(null, Runtime).Single(m => m.Mod.Name == "Kerosene.asi"), false);
+        var plugin = ModCatalogueTests.Native(timestamp: 9); zip = KeroseneBundle(plugin, "two");
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, manager.ShippedViseFiles(Runtime), true), default);
+        Assert.IsFalse(File.Exists(Path.Combine(Runtime, "plugins", "Kerosene.asi")));
+        CollectionAssert.AreEqual(plugin, File.ReadAllBytes(Path.Combine(Runtime, "plugins", ".disabled", "Kerosene.asi")));
+        Assert.AreEqual("two", Read("plugins/Kerosene/items.txt")); Assert.AreEqual("two", Read("plugins/Kerosene/locales/en-US.ini"));
+        Assert.AreEqual("mine", Read("plugins/Kerosene/locations.txt")); Assert.AreEqual("menu_key=F7", Read("plugins/Kerosene/settings.ini"));
+    }
+
+    [TestMethod]
+    public void AnUnrecordedKeroseneCopyIsLeftAloneAndConflictsAreExplained()
+    {
+        Directory.CreateDirectory(Path.Combine(Runtime, "plugins")); Directory.CreateDirectory(Mods);
+        File.WriteAllText(Path.Combine(Runtime, "plugins", "Kerosene.asi"), "own build");
+        var zip = KeroseneBundle(ModCatalogueTests.Native(), "one");
+        var plan = ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, new ModManager(Data).ShippedViseFiles(Runtime), true);
+        Assert.IsFalse(plan.Files.Keys.Any(n => n.StartsWith("plugins/Kerosene", StringComparison.OrdinalIgnoreCase)));
+        File.WriteAllText(Path.Combine(Mods, "Kerosene.asi"), "copy"); File.WriteAllText(Path.Combine(Runtime, "vise.ini"), "[vise]\nenable_overlay = false\n");
+        Assert.AreEqual(2, ViseManager.CoexistenceWarnings(Runtime, Mods, true).Count);
+        Assert.AreEqual(0, ViseManager.CoexistenceWarnings(Runtime, Mods).Count);
+        zip = Zip(Files());
+        Assert.ThrowsExactly<InvalidDataException>(() => ViseManager.PrepareInstall(Runtime, zip, Release(zip), true, null, true));
+    }
+
+    [TestMethod]
+    [DataRow("sixmoon.exe", true)]
+    [DataRow("larp-znver5.exe", true)]
+    [DataRow("vodka-launcher.exe", false)]
+    [DataRow("vodka-setup.exe", false)]
+    [DataRow("game_scarlett_master.exe", false)]
+    public void RunnerNamesFollowVisesListAndExcludeLaunchers(string name, bool runner) => Assert.AreEqual(runner, ViseManager.IsRunnerName(name));
+
+    [TestMethod]
+    public void ACurrentOfficialBundleInstallsAndUninstallsInADisposableFolder()
+    {
+        string? file = Environment.GetEnvironmentVariable("SIXEDIT_VISE_BUNDLE");
+        if (string.IsNullOrEmpty(file)) Assert.Inconclusive("Requires a downloaded official VISE runner bundle.");
+        byte[] zip = File.ReadAllBytes(file!);
+        string name = Path.GetFileName(file!), tag = "v" + name.Split('-')[3];
+        var manager = new ModManager(Data);
+        manager.Install(ViseManager.PrepareInstall(Runtime, zip, new(tag, name, new Uri("https://github.com/letilav0/VISE"), ModManager.Hash(zip)), true, null, true), default);
+        var installed = ViseManager.Inspect(Runtime);
+        Assert.IsTrue(installed.Enabled); Assert.IsTrue(installed.MenuPresent); Assert.IsTrue(installed.Packages); Assert.IsTrue(installed.KerosenePresent);
+        Assert.IsTrue(File.Exists(Path.Combine(Runtime, "plugins", "Kerosene", "locales", "en-US.ini")));
+        Assert.AreEqual(tag, "v" + installed.Version);
+        Assert.IsFalse(File.Exists(Path.Combine(Runtime, "Install-VISE.cmd"))); Assert.IsFalse(Directory.Exists(Path.Combine(Runtime, "optional")));
+        var plan = manager.PrepareUninstall(Runtime);
+        Assert.AreEqual(0, plan.Kept.Count); manager.Uninstall(plan, default);
+        Assert.IsFalse(ViseManager.Inspect(Runtime).Present);
+        Assert.AreEqual(0, Directory.GetFiles(Runtime, "*.asi", SearchOption.AllDirectories).Length);
+    }
+
+    [TestMethod]
     [DataRow("checksum")]
     [DataRow("unlisted")]
     [DataRow("manifest")]
@@ -148,18 +313,22 @@ public class ViseManagerTests
     }
 
     [TestMethod]
-    public void CoexistenceWarningsAreSymmetricButDoNotMisidentifyTheViseBridgeAsStandaloneViceHook()
+    public void CoexistenceWarningsDoNotMisidentifyTheViseBridgeAsStandaloneViceHook()
     {
         Directory.CreateDirectory(Mods);
         File.WriteAllBytes(Path.Combine(Mods, "ViceHook.dll"), ModCatalogueTests.Native(exportName: "getHookVersion"));
         File.WriteAllBytes(Path.Combine(Mods, "ViceMenu.asi"), ModCatalogueTests.Native());
-        Assert.IsTrue(ViseManager.CoexistenceWarnings(true, Runtime, Mods).Any(w => w.Contains("ViceHook and ViceMenu", StringComparison.Ordinal)));
+        Assert.IsTrue(ViseManager.CoexistenceWarnings(Runtime, Mods).Any(w => w.Contains("ViceHook and ViceMenu", StringComparison.Ordinal)));
+        Assert.IsTrue(ViseManager.CoexistenceWarnings(Runtime, Mods, installing: "v0.9.9").Single().Contains("beside another ViceHook", StringComparison.Ordinal));
         var zip = Zip(Files()); new ModManager(Data).Install(ViseManager.PrepareInstall(Runtime, zip, Release(zip), true), default);
-        Assert.IsTrue(ViseManager.CoexistenceWarnings(false, Runtime, Mods).Any(w => w.Contains("VISE is already installed", StringComparison.Ordinal)));
+        string manifest = Path.Combine(Runtime, "vise-bundle.json");
+        Assert.IsTrue(ViseHealth.Check(Runtime, Mods).Any(f => f.Problem && f.Text.Contains("two hooks can conflict", StringComparison.Ordinal)));
+        File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("0.6.2", "0.9.9"));
+        Assert.IsTrue(ViseHealth.Check(Runtime, Mods).Any(f => !f.Problem && f.Text.Contains("beside another ViceHook", StringComparison.Ordinal)));
         File.Move(Path.Combine(Mods, "ViceHook.dll"), Path.Combine(Mods, "ViceHook.dll.disabled"));
         File.Move(Path.Combine(Mods, "ViceMenu.asi"), Path.Combine(Mods, "ViceMenu.asi.disabled"));
         string empty = Directory.CreateDirectory(Path.Combine(temporary.FullName, "empty-mods")).FullName;
-        Assert.AreEqual(0, ViseManager.CoexistenceWarnings(true, Runtime, empty).Count, "VISE's own bridge is not a second independent hook engine.");
+        Assert.AreEqual(0, ViseManager.CoexistenceWarnings(Runtime, empty).Count, "VISE's own bridge is not a second independent hook engine.");
     }
 
     [TestMethod]
@@ -167,7 +336,7 @@ public class ViseManagerTests
     {
         File.WriteAllBytes(Path.Combine(Runtime, "vise_core.dll"), ModCatalogueTests.Native());
         File.WriteAllBytes(Path.Combine(Runtime, "xinput1_4.dll"), ModCatalogueTests.Native());
-        Assert.IsTrue(ViseManager.CoexistenceWarnings(true, Runtime, null).Any(w => w.Contains("Another xinput1_4.dll", StringComparison.Ordinal)));
+        Assert.IsTrue(ViseManager.CoexistenceWarnings(Runtime, null).Any(w => w.Contains("Another xinput1_4.dll", StringComparison.Ordinal)));
     }
 
     private sealed class Reply(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

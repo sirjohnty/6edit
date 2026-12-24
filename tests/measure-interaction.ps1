@@ -31,6 +31,7 @@ function Observe-EnabledControl([string]$name, [Diagnostics.Stopwatch]$watch) {
     throw "Visible enabled control missing: $name"
 }
 try {
+    Select-Page 'SavesNav'
     $null = Wait-Element 'Select source'
     foreach ($sample in 1..10) {
         $change = Wait-Element 'Select source'

@@ -1,6 +1,4 @@
 using System.IO.Compression;
-using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -33,6 +31,20 @@ public class ModManagerTests
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
             foreach (var file in files) { using var entry = zip.CreateEntry(file.Name).Open(); entry.Write(file.Bytes); }
         return memory.ToArray();
+    }
+
+    [TestMethod]
+    public void AModNamedAfterViseIsNotTakenForViseItself()
+    {
+        foreach (string name in new[] { "VISE Tweaks.zip", "VISE 2.0.zip" })
+        {
+            var plan = ModManager.PrepareImport(Mods, Input(name, Zip((name + ".asi", Native))));
+            Assert.IsFalse(ViseManager.IsInstall(plan.Description));
+            Assert.AreEqual(1, VisePackages.NativeFiles(plan).Count);
+            Manager.Install(plan, default);
+        }
+        Assert.AreEqual(0, Manager.ShippedViseFiles(Mods).Count);
+        Assert.IsTrue(ViseManager.IsInstall("VISE v0.9.8"));
     }
 
     [TestMethod]
@@ -148,44 +160,22 @@ public class ModManagerTests
     }
 
     [TestMethod]
-    public void OfficialInstallChangesOnlySelectedBinariesAndPreservesDisabledStateAndPreviousBytes()
-    {
-        Directory.CreateDirectory(Mods);
-        File.WriteAllText(Path.Combine(Mods, "ViceHook.dll.disabled"), "old hook");
-        File.WriteAllText(Path.Combine(Mods, "ViceMenu.asi"), "old menu");
-        File.WriteAllText(Path.Combine(Mods, "ViceMenu.ini"), "my settings");
-        File.WriteAllText(Path.Combine(Mods, "Other.asi"), "other mod");
-        var zip = Zip(("bin/ViceHook.dll", Native), ("bin/ViceMenu.asi", Native), ("install.bat", "do not run"u8.ToArray()));
-        Manager.Install(ModManager.PrepareViceHook(Mods, zip, false, "official test"), default);
-        Assert.IsFalse(File.Exists(Path.Combine(Mods, "ViceHook.dll")));
-        CollectionAssert.AreEqual(Native, File.ReadAllBytes(Path.Combine(Mods, "ViceHook.dll.disabled")));
-        Assert.AreEqual("old menu", File.ReadAllText(Path.Combine(Mods, "ViceMenu.asi")));
-        Assert.AreEqual("my settings", File.ReadAllText(Path.Combine(Mods, "ViceMenu.ini")));
-        Assert.AreEqual("other mod", File.ReadAllText(Path.Combine(Mods, "Other.asi")));
-        Assert.IsFalse(File.Exists(Path.Combine(Mods, "install.bat")));
-        string backup = Directory.GetFiles(Path.Combine(Data, "mod-history"), "ViceHook.dll.disabled", SearchOption.AllDirectories).Single();
-        Assert.AreEqual("old hook", File.ReadAllText(backup));
-        Manager.Install(ModManager.PrepareViceHook(Mods, zip, true, "official test"), default);
-        CollectionAssert.AreEqual(Native, File.ReadAllBytes(Path.Combine(Mods, "ViceMenu.asi")));
-    }
-
-    [TestMethod]
     public void SettingsSaveChecksOriginalHashAndRetainsThePreviousConfig()
     {
         Directory.CreateDirectory(Mods);
-        string config = Path.Combine(Mods, "ViceMenu.ini"); File.WriteAllText(config, "god=0\r\n");
-        var settings = ModManager.ReadSettings(Mods, "ViceMenu.ini");
-        var plan = ModManager.SettingsPlan(Mods, "ViceMenu.ini", "god=1\r\n", settings.Hash);
+        string config = Path.Combine(Mods, "vise.ini"); File.WriteAllText(config, "god=0\r\n");
+        var settings = ModManager.ReadSettings(Mods, "vise.ini");
+        var plan = ModManager.SettingsPlan(Mods, "vise.ini", "god=1\r\n", settings.Hash);
         Manager.Install(plan, default);
         Assert.AreEqual("god=1\r\n", File.ReadAllText(config));
         Assert.ThrowsExactly<IOException>(() => Manager.Install(plan, default));
-        string old = Directory.GetFiles(Path.Combine(Data, "mod-history"), "ViceMenu.ini", SearchOption.AllDirectories).Single();
+        string old = Directory.GetFiles(Path.Combine(Data, "mod-history"), "vise.ini", SearchOption.AllDirectories).Single();
         Assert.AreEqual("god=0\r\n", File.ReadAllText(old));
         Assert.ThrowsExactly<InvalidDataException>(() => ModManager.ReadSettings(Mods, "../other.ini"));
     }
 
     [TestMethod]
-    public void ExistingLarpHookIsPreferredAndAmbiguousInstallationsRequireAnExplicitFolder()
+    public void AnotherHookInTheLauncherFoldersNeverBlocksTheModsPage()
     {
         string runtime = Directory.CreateDirectory(Path.Combine(temporary.FullName, "runtime")).FullName;
         Directory.CreateDirectory(Path.Combine(runtime, "bin", "mods"));
@@ -195,14 +185,9 @@ public class ModManagerTests
         Assert.AreEqual(Path.Combine(runtime, "bin", "mods"), ModManager.FindFolder(profile));
         Directory.CreateDirectory(Path.Combine(runtime, "mods"));
         File.WriteAllBytes(Path.Combine(runtime, "mods", "ViceHook.dll"), Native);
-        Assert.ThrowsExactly<InvalidDataException>(() => ModManager.FindFolder(profile));
+        Assert.IsNotNull(ModManager.FindFolder(profile));
         Assert.AreEqual(Mods, ModManager.FindFolder(profile with { ModsDirectory = Mods }));
         Assert.IsNull(ModManager.FindFolder(profile with { WorkingDirectory = temporary.FullName }));
-    }
-
-    private sealed class ResponseHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(reply(request));
     }
 
     private sealed class FilesWithConcurrentWriter(IReadOnlyDictionary<string, byte[]> inner, Action beforeNext) : IReadOnlyDictionary<string, byte[]>
@@ -244,40 +229,5 @@ public class ModManagerTests
         string executable = Path.Combine(runtime, "larp.exe"); File.WriteAllBytes(executable, []);
         var profile = new GameLaunchProfile(Guid.NewGuid(), "Larp", executable, temporary.FullName);
         Assert.AreEqual(Path.Combine(Directory.GetParent(runtime)!.FullName, "mods"), ModManager.FindFolder(profile));
-    }
-
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task OfficialMetadataAndDownloadChecksumAreVerifiedWithoutRunningThePackage(bool sidecar)
-    {
-        var zip = Zip(("bin/ViceHook.dll", Native), ("bin/ViceMenu.asi", Native));
-        string hash = ModManager.Hash(zip), name = "ViceHook-1.2.3-windows-x64.zip";
-        using var client = new HttpClient(new ResponseHandler(request =>
-        {
-            if (request.RequestUri!.Host == "api.github.com") return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                tag_name = "v1.2.3", draft = false, prerelease = false,
-                assets = new[] { new { name, digest = sidecar ? null : "sha256:" + hash, browser_download_url = "https://github.com/0x000NULL/vicehook/releases/download/v1.2.3/" + name } }
-            })) };
-            if (request.RequestUri.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal)) return new(HttpStatusCode.OK) { Content = new StringContent(hash + "  " + name + "\n") };
-            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(zip) };
-        }));
-        var manager = new ModManager(Data, client);
-        var release = await manager.LatestAsync(default);
-        CollectionAssert.AreEqual(zip, await manager.DownloadAsync(release, default));
-        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => manager.DownloadAsync(release with { Sha256 = new string('0', 64) }, default));
-        Assert.IsFalse(Directory.Exists(Mods));
-    }
-
-    [TestMethod]
-    public async Task AReleaseCannotRedirectTheInitialDownloadToAnUnrelatedRepository()
-    {
-        using var client = new HttpClient(new ResponseHandler(_ => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new
-        {
-            tag_name = "v1.2.3", draft = false, prerelease = false,
-            assets = new[] { new { name = "ViceHook-1.2.3-windows-x64.zip", browser_download_url = "https://example.com/ViceHook.zip" } }
-        })) }));
-        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => new ModManager(Data, client).LatestAsync(default));
     }
 }

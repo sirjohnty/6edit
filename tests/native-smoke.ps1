@@ -52,11 +52,9 @@ function Assert-ExampleHeader($row, $file, [string]$slotLabel) {
     Observe "PASS $slotLabel displays $percent% and the recorded save minute"
 }
 try {
+    Select-Page 'SavesNav'
     $null = Wait-Element 'Select source'
     $window = Wait-Element '6edit'
-    $heading = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'SavesHeading')))
-    if (!$heading -or $heading.Current.Name -ne 'Saves') { throw 'Expected the main Saves heading' }
     $toggle = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'TogglePaneButton')))
     if (!$toggle) { throw 'Missing navigation pane button' }
@@ -69,24 +67,17 @@ try {
     Assert-FooterPlacement
     Invoke-Control $toggle
     $null = Wait-Element $initialName
-    $changeBounds = (Wait-Element 'Select source').Current.BoundingRectangle
-    $backups = Wait-Element 'Backups'
-    $backupBounds = $backups.Current.BoundingRectangle
-    if ($backups.Current.IsEnabled -or $backupBounds.Left -lt $changeBounds.Right -or $backupBounds.Top -ne $changeBounds.Top) {
-        throw 'Expected disabled Backups to the right of Select source on the same row'
-    }
-    Observe 'PASS Saves heading, Settings at bottom in both pane states, disabled Backups beside Select source'
+    Observe 'PASS Saves page opens from the sidebar, Settings at bottom in both pane states'
     if (!(Test-Path -LiteralPath (Join-Path $testStore 'store.json')) -or (Test-Path -LiteralPath (Join-Path $run Data))) { throw 'Store root mismatch' }
-    Observe 'PASS native Saves shell, empty source, disabled Import, adjacent Data and alternate working directory'
+    Observe 'PASS empty source, adjacent data folder and alternate working directory'
     Invoke-Control (Wait-Element 'Select source')
-    foreach ($name in @('Xbox Series X|S','PlayStation 5')) {
-        if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled route: $name" }
-    }
+    if (!(Wait-Element 'Xbox Series X|S').Current.IsEnabled) { throw 'Xbox source is unavailable' }
+    if ((Wait-Element 'PlayStation 5').Current.IsEnabled) { throw 'Unexpected enabled route: PlayStation 5' }
     Invoke-Control (Wait-Element 'PC')
     $null = Wait-Element 'Choose a PC save folder'
     Invoke-Control (Wait-Element 'Cancel')
     $null = Wait-Element 'Select source'
-    Observe 'PASS native PC folder chooser opened, console choices disabled, cancellation preserved no source'
+    Observe 'PASS native PC folder chooser opened, PlayStation 5 disabled, cancellation preserved no source'
     if ($ExampleFolder) {
         $requested = (Resolve-Path -LiteralPath $ExampleFolder).Path
         Invoke-Control (Wait-Element 'Select source')
@@ -134,7 +125,7 @@ try {
         [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
         if (!(Wait-Element 'Replace').Current.IsEnabled) { throw 'Replace preview unavailable for an occupied row' }
         foreach ($name in @('Edit','Delete')) {
-            if ((Wait-Element $name).Current.IsEnabled) { throw "Unexpected enabled row command: $name" }
+            if (!(Wait-Element $name).Current.IsEnabled) { throw "Unavailable row command: $name" }
         }
         Invoke-Control (Wait-Element 'Export')
         $saveDialog = Wait-Element 'Export original story data only'
@@ -148,7 +139,7 @@ try {
         $ready = [Diagnostics.Stopwatch]::StartNew()
         while (!(Wait-Element 'Change source').Current.IsEnabled -and $ready.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
         $row = Wait-Element 'SaveSlot0' -ById
-        Observe 'PASS keyboard row menu, disabled write actions and native Save as cancellation'
+        Observe 'PASS keyboard row menu and native Save as cancellation'
         $row.SetFocus()
         if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $process.Id) { throw 'Row does not have focus' }
         [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
@@ -176,20 +167,20 @@ try {
         $null = Wait-Element 'SaveSlot0' -ById
         Observe 'PASS cancelled later source change retained the session profile'
     }
-    (Wait-Element 'Settings').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $theme = Wait-Element 'Appearance'
-    if (Find-Element 'Backups') { throw 'Backups still appears in Settings' }
-    $theme.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    (Wait-Element 'Dark').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $prefs = Join-Path $testStore 'settings.json'
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    do { $themeName=(Get-Content -Raw -Encoding UTF8 -LiteralPath $prefs | ConvertFrom-Json).theme; if ($themeName -eq 'dark') { break }; Start-Sleep -Milliseconds 100 } while ($timer.Elapsed.TotalSeconds -lt 3)
-    if ($themeName -ne 'dark') { throw 'Selected theme was not persisted' }
+    Select-Page 'SettingsNav'
+    $presence = Wait-Element 'DiscordPresenceToggle' -ById
+    if ($presence.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne 'Off') { throw 'Discord Rich Presence must start off' }
+    Select-Page 'AboutNav'
+    $version = ([xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../Directory.Build.props'))).Project.PropertyGroup.Version
+    $about = (Wait-Element 'AboutVersion' -ById).Current.Name
+    if (!$about.EndsWith(" $version")) { throw "About shows '$about', expected version $version" }
+    Observe "PASS Discord Rich Presence starts off and About shows $version"
     $null=$process.CloseMainWindow()
     if (!$process.WaitForExit(5000)) { throw 'Test window did not close normally' }
     $process = Start-Process -FilePath $testExecutable -WorkingDirectory $run -PassThru
+    Select-Page 'SavesNav'
     $null=Wait-Element 'Select source'
-    Observe 'PASS native Settings omits Backups, dark preference persisted and relaunch cleared active source'
+    Observe 'PASS relaunch cleared the active source'
 } catch {
     Observe "FAIL $($_.Exception.Message)"
     $process.Refresh()

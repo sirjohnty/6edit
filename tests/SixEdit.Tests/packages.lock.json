@@ -185,13 +185,13 @@
       "sixedit.adapters.pc": {
         "type": "Project",
         "dependencies": {
-          "SixEdit.Application": "[0.7.0, )"
+          "SixEdit.Application": "[0.7.2, )"
         }
       },
       "sixedit.application": {
         "type": "Project",
         "dependencies": {
-          "SixEdit.Core": "[0.7.0, )"
+          "SixEdit.Core": "[0.7.2, )"
         }
       },
       "sixedit.core": {
@@ -201,8 +201,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.16, 10.0.16]",
-          "SixEdit.Adapters.Pc": "[0.7.0, )",
-          "SixEdit.Application": "[0.7.0, )"
+          "SixEdit.Adapters.Pc": "[0.7.2, )",
+          "SixEdit.Application": "[0.7.2, )"
         }
       }
     },

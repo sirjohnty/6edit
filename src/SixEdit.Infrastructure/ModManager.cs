@@ -9,16 +9,18 @@ using SixEdit.Application;
 namespace SixEdit.Infrastructure;
 
 public sealed record ManagedMod(string Name, string Type, string Entry, bool Enabled, string Hash);
-public sealed record ViceHookRelease(string Tag, string Name, Uri Download, string Sha256);
 public sealed record ModInstallPlan(string Folder, IReadOnlyDictionary<string, byte[]> Files,
-    IReadOnlyDictionary<string, string?> Expected, string Description);
+    IReadOnlyDictionary<string, string?> Expected, string Description)
+{
+    // Files an update no longer contains, and remarks for the install review.
+    public IReadOnlyList<string> Obsolete { get; init; } = [];
+    public IReadOnlyList<string> Notes { get; init; } = [];
+}
 
 // Reads binaries as data only. No mod, installer or downloaded script is executed.
-public sealed partial class ModManager(string dataFolder, HttpClient? client = null)
+public sealed partial class ModManager(string dataFolder)
 {
     private const int MaxBytes = 128 * 1024 * 1024, MaxFiles = 2048;
-    private static readonly HttpClient DefaultClient = new() { Timeout = TimeSpan.FromSeconds(90) };
-    private HttpClient Client => client ?? DefaultClient;
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     private static string FileHash(string file) { using var stream = File.OpenRead(file); return Convert.ToHexString(SHA256.HashData(stream)); }
 
@@ -65,14 +67,13 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         var candidates = new List<string>();
         bool larp = executable == "larp" || File.Exists(Path.Combine(work, "bin", "larp.exe")) || File.Exists(Path.Combine(work, "larp.exe"));
         bool vodka = executable == "vodka" || File.Exists(Path.Combine(work, "vodka.exe"));
-        bool lager = executable == "lager" || File.Exists(Path.Combine(work, "lager.exe"));
-        if (larp || vodka || lager)
+        if (larp || vodka)
         {
-            string loader = executable is "larp" or "vodka" or "lager" ? Path.GetDirectoryName(profile.Executable)! : work;
+            string loader = executable is "larp" or "vodka" ? Path.GetDirectoryName(profile.Executable)! : work;
             if (new DirectoryInfo(loader).Name.Equals("bin", StringComparison.OrdinalIgnoreCase)) candidates.Add(Path.Combine(Directory.GetParent(loader)!.FullName, "mods"));
             candidates.Add(Path.Combine(loader, "mods"));
             if (larp && loader == work) candidates.Add(Path.Combine(work, "bin", "mods"));
-            if (!lager) candidates.Add(Path.Combine(local, vodka ? "VODKA" : "larp", "mods"));
+            candidates.Add(Path.Combine(local, vodka ? "VODKA" : "larp", "mods"));
             if (Environment.GetEnvironmentVariable("LARP_MODS_DIR") is { Length: > 0 } custom && Path.IsPathFullyQualified(custom)) candidates.Add(custom);
         }
         else if (executable.Contains("victory") || executable == "foxhound") candidates.Add(Path.Combine(local, "victory", "mods"));
@@ -85,8 +86,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         foreach (string candidate in candidates) CheckPath(candidate);
         var registered = candidates.Distinct(StringComparer.OrdinalIgnoreCase).Where(p => File.Exists(Path.Combine(p, "ViceHook.dll")) ||
             File.Exists(Path.Combine(p, "ViceHook.dll.disabled")) || File.Exists(Path.Combine(p, "ViceMenu.ini"))).ToArray();
-        if (registered.Length > 1) throw new InvalidDataException("Multiple ViceHook installations were found. Choose the mods folder used by this launcher.");
-        return registered.SingleOrDefault() ?? candidates.FirstOrDefault();
+        return registered.FirstOrDefault() ?? candidates.FirstOrDefault();
     }
 
     public static IReadOnlyList<ManagedMod> Scan(string folder)
@@ -141,7 +141,8 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         return result.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public static void SetEnabled(string folder, ManagedMod mod, bool enabled)
+    // VISE keeps switched-off files in a .disabled subfolder; other loaders use a suffix.
+    public static void SetEnabled(string folder, ManagedMod mod, bool enabled, bool disabledFolder = false)
     {
         CheckPath(folder);
         using var ownership = new FileStream(At(folder, ".6edit-mods.lock"), FileMode.OpenOrCreate,
@@ -155,12 +156,25 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             !active.Contains('/') && active.EndsWith(".luau", StringComparison.OrdinalIgnoreCase) ||
             active.StartsWith("scripts/", StringComparison.OrdinalIgnoreCase) && active.EndsWith("/main.lua", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("This file is not a managed mod entry.");
-        string to = At(folder, enabled ? active : active + ".disabled");
+        string to = At(folder, enabled ? active : disabledFolder && !active.Contains('/') ? ".disabled/" + active : active + ".disabled");
         if (new[] { active, active + ".disabled", active + ".off", ".disabled/" + active }.Select(name => At(folder, name))
             .Any(path => !path.Equals(from, StringComparison.OrdinalIgnoreCase) && (File.Exists(path) || Directory.Exists(path))))
             throw new IOException("Both enabled and disabled copies exist. Resolve the duplicate before changing it.");
         using (new FileStream(from, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         File.Move(from, to, overwrite: false);
+    }
+
+    internal static FileStream Lock(string folder) => new(At(folder, ".6edit-mods.lock"), FileMode.OpenOrCreate,
+        FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+
+    internal static void CheckPayload(string name, byte[] bytes)
+    {
+        if (name.Split('/').Any(p => p.StartsWith(".6edit", StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("The mod package contains an unsafe file path.");
+        string extension = Path.GetExtension(name).ToLowerInvariant();
+        if (extension is ".exe" or ".bat" or ".cmd" or ".ps1" or ".sh" or ".lnk" or ".msi" or ".com")
+            throw new InvalidDataException("The package includes an installer or executable. Choose the mod's files instead.");
+        if (extension is ".dll" or ".asi") NativeImage(bytes);
     }
 
     internal static void NativeImage(byte[] bytes)
@@ -170,9 +184,9 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             !pe.PEHeaders.CoffHeader.Characteristics.HasFlag(Characteristics.Dll)) throw new InvalidDataException("Native mods must be 64-bit Windows DLLs or ASI plugins.");
     }
 
-    public static Dictionary<string, byte[]> ReadArchive(byte[] bytes)
+    public static Dictionary<string, byte[]> ReadArchive(byte[] bytes, int maxEntry = 64 * 1024 * 1024, long maxTotal = MaxBytes)
     {
-        if (bytes.Length > MaxBytes) throw new InvalidDataException("The package exceeds 128 MB.");
+        if (bytes.Length > maxTotal) throw new InvalidDataException("The package exceeds its size limit.");
         using var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         if (archive.Entries.Count > MaxFiles) throw new InvalidDataException("The package contains too many files.");
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -183,7 +197,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             _ = At(Path.GetTempPath(), entry.FullName);
             if ((entry.ExternalAttributes >> 16 & 0xf000) == 0xa000) throw new InvalidDataException("Mod packages cannot contain symbolic links.");
             total += entry.Length;
-            if (entry.Length > 64 * 1024 * 1024 || total > MaxBytes) throw new InvalidDataException("The expanded package exceeds its size limit.");
+            if (entry.Length > maxEntry || total > maxTotal) throw new InvalidDataException("The expanded package exceeds its size limit.");
             using var input = entry.Open();
             var content = new byte[(int)entry.Length];
             input.ReadExactly(content);
@@ -240,7 +254,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             _ = At(folder, name);
             if (name.Split('/').Any(p => p.StartsWith(".6edit", StringComparison.OrdinalIgnoreCase)) ||
                 Path.GetFileName(name).Equals("ViceHook.dll", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Install ViceHook using its dedicated button; bundled replacement loaders are not imported.");
+                throw new InvalidDataException("Bundled replacement loaders are not imported. Choose a package without ViceHook.dll.");
             string ext = Path.GetExtension(name).ToLowerInvariant();
             if (ext is ".exe" or ".bat" or ".cmd" or ".ps1" or ".lnk" or ".msi" or ".com")
                 throw new InvalidDataException("The package includes an installer or executable. Choose the mod's files instead.");
@@ -259,30 +273,27 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         return Prepare(folder, files, description);
     }
 
-    internal static ModInstallPlan Prepare(string folder, Dictionary<string, byte[]> files, string description)
+    internal static ModInstallPlan Prepare(string folder, Dictionary<string, byte[]> files, string description, Func<string, bool>? replaceIni = null, IReadOnlyList<string>? obsolete = null)
     {
         var expected = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (string name in files.Keys.ToArray())
         {
             string target = At(folder, name);
             if (Directory.Exists(target)) throw new IOException("A mod file conflicts with an existing folder.");
-            if (File.Exists(target) && Path.GetExtension(name).Equals(".ini", StringComparison.OrdinalIgnoreCase)) { files.Remove(name); continue; }
+            if (File.Exists(target) && Path.GetExtension(name).Equals(".ini", StringComparison.OrdinalIgnoreCase) && replaceIni?.Invoke(name) != true) { files.Remove(name); continue; }
             expected[name] = File.Exists(target) ? FileHash(target) : null;
             if (expected[name] == Hash(files[name])) { expected.Remove(name); files.Remove(name); }
         }
-        return new(folder, files, expected, description);
+        foreach (string name in obsolete ?? []) expected[name] = FileHash(At(folder, name));
+        return new(folder, files, expected, description) { Obsolete = obsolete ?? [] };
     }
 
-    public static string? HookHash(string folder)
-    {
-        string path = At(folder, "ViceHook.dll");
-        return File.Exists(path) ? FileHash(path) : null;
-    }
+    public static readonly IReadOnlyList<string> SettingsFiles = ["vise.ini", "plugins/vise-menu-settings.json", "plugins/vise-mnk.ini", "vise-vfs.ini", ViseKerosene.HookSettings, ViseKerosene.Settings];
 
     public static (string Text, string? Hash) ReadSettings(string folder, string name)
     {
-        if (name is not ("ViceHook.ini" or "ViceMenu.ini" or "vise.ini" or "plugins/vise-menu-settings.json" or "plugins/vise-mnk.ini"))
-            throw new InvalidDataException("Choose a supported mod framework settings file.");
+        if (!SettingsFiles.Contains(name))
+            throw new InvalidDataException("Choose a supported VISE settings file.");
         string path = At(folder, name);
         if (!File.Exists(path)) return ("", null);
         if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("The settings file is too large to edit.");
@@ -300,52 +311,6 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         return new(folder, new Dictionary<string, byte[]> { [name] = bytes }, new Dictionary<string, string?> { [name] = expectedHash }, name);
     }
 
-    public async Task<ViceHookRelease> LatestAsync(CancellationToken token)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/0x000NULL/vicehook/releases/latest");
-        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
-        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        response.EnsureSuccessStatusCode();
-        byte[] json = await BoundedRead(response, 2 * 1024 * 1024, token);
-        using var document = JsonDocument.Parse(json);
-        var release = document.RootElement;
-        string tag = release.GetProperty("tag_name").GetString()!;
-        if (!Regex.IsMatch(tag, @"^v?\d+\.\d+\.\d+$") || release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean())
-            throw new InvalidDataException("No stable ViceHook release was found.");
-        string name = $"ViceHook-{tag.TrimStart('v')}-windows-x64.zip";
-        var asset = release.GetProperty("assets").EnumerateArray().Single(a => a.GetProperty("name").GetString() == name);
-        Uri download = new(asset.GetProperty("browser_download_url").GetString()!);
-        string prefix = $"https://github.com/0x000NULL/vicehook/releases/download/{tag}/";
-        if (download.AbsoluteUri != prefix + name) throw new InvalidDataException("The release download is not from the official ViceHook repository.");
-        string? digest = asset.TryGetProperty("digest", out var value) ? value.GetString() : null;
-        string hash;
-        if (digest is not null && Regex.IsMatch(digest, @"^sha256:[a-fA-F0-9]{64}$")) hash = digest[7..];
-        else
-        {
-            using var checkRequest = new HttpRequestMessage(HttpMethod.Get, prefix + name + ".sha256");
-            using var checkResponse = await Client.SendAsync(checkRequest, HttpCompletionOption.ResponseHeadersRead, token);
-            checkResponse.EnsureSuccessStatusCode();
-            string text = System.Text.Encoding.UTF8.GetString(await BoundedRead(checkResponse, 4096, token)).Trim();
-            var match = Regex.Match(text, @"^([a-fA-F0-9]{64})\s+\*?" + Regex.Escape(name) + @"$");
-            if (!match.Success) throw new InvalidDataException("The release checksum could not be verified.");
-            hash = match.Groups[1].Value;
-        }
-        return new(tag, name, download, hash.ToUpperInvariant());
-    }
-
-    public async Task<byte[]> DownloadAsync(ViceHookRelease release, CancellationToken token)
-    {
-        if (release.Download.AbsoluteUri != $"https://github.com/0x000NULL/vicehook/releases/download/{release.Tag}/{release.Name}")
-            throw new InvalidDataException("Invalid ViceHook download address.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, release.Download);
-        request.Headers.UserAgent.ParseAdd("6edit/0.7.0");
-        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        response.EnsureSuccessStatusCode();
-        byte[] bytes = await BoundedRead(response, 32 * 1024 * 1024, token);
-        if (!Hash(bytes).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The ViceHook download failed its SHA-256 check. Nothing was installed.");
-        return bytes;
-    }
-
     internal static async Task<byte[]> BoundedRead(HttpResponseMessage response, int limit, CancellationToken token)
     {
         if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("The download exceeds its size limit.");
@@ -361,41 +326,21 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         return output.ToArray();
     }
 
-    public static ModInstallPlan PrepareViceHook(string folder, byte[] zip, bool includeMenu, string description)
-    {
-        var archive = ReadArchive(zip);
-        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in includeMenu ? new[] { "ViceHook.dll", "ViceMenu.asi" } : new[] { "ViceHook.dll" })
-        {
-            if (!archive.TryGetValue("bin/" + name, out byte[]? bytes)) throw new InvalidDataException("The ViceHook package is missing a required binary.");
-            NativeImage(bytes);
-            string target = name;
-            foreach (string suffix in new[] { ".disabled", ".off" })
-                if (File.Exists(At(folder, name + suffix)))
-                {
-                    if (File.Exists(At(folder, name))) throw new IOException("Both enabled and disabled copies exist. Resolve the duplicate first.");
-                    target += suffix; break;
-                }
-            files.Add(target, bytes);
-        }
-        return Prepare(folder, files, description);
-    }
-
     public void Install(ModInstallPlan plan, CancellationToken token)
     {
         CheckPath(plan.Folder);
-        if (plan.Files.Count == 0) return;
+        if (plan.Files.Count == 0 && plan.Obsolete.Count == 0) return;
         token.ThrowIfCancellationRequested();
         Directory.CreateDirectory(plan.Folder);
         using var ownership = new FileStream(At(plan.Folder, ".6edit-mods.lock"), FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         void Verify()
         {
-            foreach (var item in plan.Files)
+            foreach (string name in plan.Files.Keys.Concat(plan.Obsolete))
             {
                 token.ThrowIfCancellationRequested();
-                string target = At(plan.Folder, item.Key);
-                if (!plan.Expected.TryGetValue(item.Key, out string? expected) ||
+                string target = At(plan.Folder, name);
+                if (!plan.Expected.TryGetValue(name, out string? expected) ||
                     (File.Exists(target) ? FileHash(target) : null) != expected || Directory.Exists(target))
                     throw new IOException("The mods folder changed after review. Refresh and try again.");
             }
@@ -405,23 +350,23 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
         CheckPath(operation);
         Directory.CreateDirectory(operation);
         var originals = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in plan.Files)
+        foreach (string name in plan.Files.Keys.Concat(plan.Obsolete))
         {
-            string path = At(plan.Folder, item.Key);
+            string path = At(plan.Folder, name);
             if (File.Exists(path))
             {
                 using var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
                 using var bytes = new MemoryStream(); locked.CopyTo(bytes);
-                originals[item.Key] = bytes.ToArray();
-                string backup = At(operation, item.Key);
+                originals[name] = bytes.ToArray();
+                string backup = At(operation, name);
                 Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-                File.WriteAllBytes(backup, originals[item.Key]!);
+                File.WriteAllBytes(backup, originals[name]!);
             }
-            else originals[item.Key] = null;
+            else originals[name] = null;
         }
         File.WriteAllText(Path.Combine(operation, "operation.json"), JsonSerializer.Serialize(new { plan.Folder, plan.Description, plan.Expected }));
         Verify();
-        var written = new List<(string Name, string Hash)>();
+        var written = new List<(string Name, string? Hash)>();
         try
         {
             foreach (var item in plan.Files)
@@ -444,6 +389,12 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
                 }
                 finally { if (File.Exists(stage)) File.Delete(stage); }
             }
+            foreach (string name in plan.Obsolete)
+            {
+                string path = At(plan.Folder, name);
+                if (FileHash(path) != plan.Expected[name]) throw new IOException("A mod file changed during installation.");
+                File.Delete(path); written.Add((name, null));
+            }
             File.WriteAllText(Path.Combine(operation, "installed.json"), JsonSerializer.Serialize(new ModInstallReceipt(1, Path.GetFullPath(plan.Folder), plan.Description,
                 DateTimeOffset.UtcNow, plan.Files.ToDictionary(p => p.Key, p => Hash(p.Value)), plan.Expected)));
             File.WriteAllText(Path.Combine(operation, "complete.txt"), DateTimeOffset.UtcNow.ToString("O"));
@@ -453,7 +404,7 @@ public sealed partial class ModManager(string dataFolder, HttpClient? client = n
             foreach (var item in written.AsEnumerable().Reverse())
             {
                 string path = At(plan.Folder, item.Name);
-                if (!File.Exists(path) || FileHash(path) != item.Hash) throw new IOException("Installation stopped after another program changed a file. Previous files are retained in " + Path.Combine(dataFolder, "mod-history") + ".");
+                if ((File.Exists(path) ? FileHash(path) : null) != item.Hash) throw new IOException("Installation stopped after another program changed a file. Previous files are retained in " + Path.Combine(dataFolder, "mod-history") + ".");
                 byte[]? original = originals[item.Name];
                 if (original is null) File.Delete(path); else File.WriteAllBytes(path, original);
             }

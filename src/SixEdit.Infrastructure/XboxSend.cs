@@ -127,7 +127,7 @@ public sealed partial class PortableStore
             progress?.Report("Locking GTA VI cloud saves…");
             await cloud.LockAsync(value, token);
             if (await CheckPreviousXboxSend(snapshot, cloud, token))
-                throw new IOException("The previous Xbox upload has been checked and its verified results recorded. Select Send to console again to send any remaining local changes.");
+                throw new IOException("The previous Xbox upload has been checked and its verified results recorded. Select Upload again to send any remaining local changes.");
             var pending = XboxPending(folder);
             if (pending.Count == 0) return 0;
             var sent = XboxSent(snapshot).Containers.ToDictionary(c => c.Container);
@@ -225,7 +225,7 @@ public sealed partial class PortableStore
             {
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(45));
                 try { await cloud.UnlockAsync(value, attempted, cleanup.Token); File.Delete(lockPath); }
-                catch (Exception ex) { throw new IOException("The Xbox transfer stopped before its lock release was confirmed. Its backup and status were retained. Select Send to console again to check the result and release the lock.", ex); }
+                catch (Exception ex) { throw new IOException("The Xbox transfer stopped before its lock release was confirmed. Its backup and status were retained. Select Upload again to check the result and release the lock.", ex); }
             }
             else if (File.Exists(lockPath)) File.Delete(lockPath);
         }

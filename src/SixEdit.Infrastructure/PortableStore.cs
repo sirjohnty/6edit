@@ -21,7 +21,6 @@ public sealed partial class PortableStore : IDisposable, IPreferencesStore
     public Preferences Settings { get; private set; }
     public string? Notice { get; private set; }
     public string DataFolder => root;
-    public string HomeFolder => home;
     private sealed record Marker(int SchemaVersion, Guid StoreId, bool Complete);
 
     public static PortableStore Open(string executableFolder, bool compact = false)

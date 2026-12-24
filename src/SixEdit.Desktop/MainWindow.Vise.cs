@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using SixEdit.Application;
 using SixEdit.Infrastructure;
 
@@ -10,22 +11,26 @@ public sealed partial class MainWindow
     private string? viseFolder;
     private ViseRelease? latestVise;
     private byte[]? latestViseZip;
-    private bool visePresent;
+    private bool visePresent, viseOn, viseOff;
 
     private void ClearViseSelection()
     {
         viseFolder = null;
-        visePresent = false;
-        viseChecked = viseInstalled = viseMenuInstalled = false;
+        visePresent = viseOn = viseOff = false;
+        viseChecked = viseInstalled = viseMenuInstalled = keroseneInstalled = false;
         viseVersion = null;
         ViseStatus.Text = "Not checked";
         ViseFolderLabel.Text = "";
-        ViseMenuOption.Visibility = Visibility.Collapsed;
+        ViseTrainerOptions.Visibility = Visibility.Collapsed;
     }
     private void UpdateViseControls()
     {
         bool idle = discovery is null;
-        InstallViseButton.IsEnabled = ViseSettingsButton.IsEnabled = IncludeViseMenu.IsEnabled = idle && viseFolder is not null;
+        InstallViseButton.IsEnabled = ViseSettingsButton.IsEnabled = IncludeViseMenu.IsEnabled = IncludeKerosene.IsEnabled = idle && viseFolder is not null;
+        CheckViseButton.IsEnabled = idle && viseFolder is not null && viseInstalled;
+        ToggleViseButton.IsEnabled = idle && viseFolder is not null;
+        ToggleViseButton.Visibility = viseOn || viseOff ? Visibility.Visible : Visibility.Collapsed;
+        ToggleViseButton.Content = viseOff ? "Turn on" : "Turn off";
         UninstallViseButton.IsEnabled = idle && viseFolder is not null && visePresent;
     }
     private async Task ReadViseStatus(GameLaunchProfile profile, CancellationToken token)
@@ -34,7 +39,7 @@ public sealed partial class MainWindow
         if (viseFolder is null)
         {
             ViseStatus.Text = "Runtime folder not detected"; ViseFolderLabel.Text = "";
-            ViseMenuOption.Visibility = Visibility.Collapsed; return;
+            ViseTrainerOptions.Visibility = Visibility.Collapsed; return;
         }
         await RefreshViseStatus(token);
     }
@@ -43,13 +48,18 @@ public sealed partial class MainWindow
         if (viseFolder is not { } folder) return;
         var installation = await Task.Run(() => ViseManager.Inspect(folder), token);
         visePresent = installation.Present || installation.MenuPresent;
+        viseOn = installation.Enabled; viseOff = installation.TurnedOff;
         ViseFolderLabel.Text = folder;
         viseChecked = true;
         viseInstalled = installation.Present;
         viseVersion = installation.Version;
         viseMenuInstalled = installation.MenuPresent;
-        viseBaseStatus = !installation.Present ? "Not installed" : (installation.Enabled ? "Installed" : "Disabled or incomplete") + (installation.Version is null ? "" : " (v" + installation.Version + ")");
-        if (installation.MenuPresent) IncludeViseMenu.IsChecked = true;
+        keroseneInstalled = installation.KerosenePresent;
+        viseBaseStatus = !installation.Present ? "Not installed" : (installation.Enabled ? "Installed" : installation.TurnedOff ? "Turned off" : "Incomplete") + (installation.Version is null ? "" : " (v" + installation.Version + ")");
+        // On by default for a new install. A trainer left out earlier is not added unasked.
+        IncludeViseMenu.IsChecked = installation.MenuPresent || !installation.Present;
+        // Opt-in for each launcher; an installed copy is updated with VISE.
+        IncludeKerosene.IsChecked = installation.KerosenePresent;
         RenderFrameworkUpdates();
         RequestFrameworkChecks();
     }
@@ -69,27 +79,59 @@ public sealed partial class MainWindow
     private async void InstallVise(object sender, RoutedEventArgs args)
     {
         if (viseFolder is not { } folder) return;
-        bool menu = IncludeViseMenu.IsChecked == true;
+        bool menu = IncludeViseMenu.IsChecked == true, kerosene = IncludeKerosene.IsChecked == true;
         await RunMods(async token =>
         {
             await GetLatestVise(token);
             var installed = await Task.Run(() => ViseManager.Inspect(folder), token);
-            if (installed.Present && !FrameworkUpdateChecker.IsNewer(installed.Version, latestVise!.Tag))
+            if (installed.Present && FrameworkUpdateChecker.IsNewer(latestVise!.Tag, installed.Version))
             {
                 await RefreshViseStatus(token);
-                ModsNotice.Text = "No newer VISE release is available for this installation.";
+                ModsNotice.Text = "This VISE is newer than the official release, so 6edit left it alone.";
                 return;
             }
-            var plan = await Task.Run(() => ViseManager.PrepareInstall(folder, latestViseZip!, latestVise!, menu), token);
+            var plan = await Task.Run(() => ViseManager.PrepareInstall(folder, latestViseZip!, latestVise!, menu, modManager.ShippedViseFiles(folder), kerosene), token);
             if (!await ConfirmModInstall(plan, token)) return;
             token.ThrowIfCancellationRequested();
             await Task.Run(() => modManager.Install(plan, token), token);
             await RefreshViseStatus(token);
+            await ReadModRows(token);
             ModsNotice.Text = "VISE installed successfully. Existing settings and custom mods were kept. Restart the game to load it.";
         });
     }
     private async void OpenViseSettings(object sender, RoutedEventArgs args)
     {
-        if (viseFolder is { } folder) await EditFrameworkSettings(folder, ["vise.ini", "plugins/vise-menu-settings.json", "plugins/vise-mnk.ini"], "VISE settings");
+        if (viseFolder is { } folder) await EditFrameworkSettings(folder, ModManager.SettingsFiles.Where(name => keroseneInstalled || name != "plugins/Kerosene/settings.ini").ToArray(), "VISE settings");
+    }
+    private async void ToggleVise(object sender, RoutedEventArgs args)
+    {
+        if (viseFolder is not { } folder) return;
+        bool enable = viseOff;
+        await RunMods(async token =>
+        {
+            try { await Task.Run(() => ViseManager.SetEnabled(folder, enable), token); }
+            finally { await RefreshViseStatus(CancellationToken.None); }
+            ModsNotice.Text = enable ? "VISE turned on. Restart the game to load it." : "VISE turned off for this launcher. Its files, settings and mods were kept.";
+        });
+    }
+    private async void CheckVise(object sender, RoutedEventArgs args)
+    {
+        if (viseFolder is not { } folder) return;
+        await RunMods(async token =>
+        {
+            ModsNotice.Text = "Checking VISE…";
+            var findings = await Task.Run(() => ViseHealth.Check(folder, modsFolder), token);
+            ModsNotice.Text = "";
+            var panel = new StackPanel { Spacing = 12 };
+            if (!findings.Any(f => f.Problem)) panel.Children.Add(new TextBlock { Text = "No problems found.", TextWrapping = TextWrapping.Wrap });
+            foreach (var finding in findings.OrderByDescending(f => f.Problem))
+                panel.Children.Add(new TextBlock { Text = finding.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "VISE check",
+                Content = new ScrollViewer { Content = panel, MaxHeight = 420 }, CloseButtonText = "Close", DefaultButton = ContentDialogButton.Close
+            };
+            using (token.Register(() => DispatcherQueue.TryEnqueue(() => dialog.Hide()))) await dialog.ShowAsync();
+        });
     }
 }

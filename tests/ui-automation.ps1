@@ -28,3 +28,6 @@ function Invoke-Control($element) {
     if (!$element.Current.IsEnabled) { throw "Control remains disabled: $($element.Current.Name)" }
     $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
+function Select-Page([string]$id) {
+    (Wait-Element $id -ById).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+}
